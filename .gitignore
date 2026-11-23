@@ -1,0 +1,14 @@
+# Local and generated files
+.env
+.env.*
+!.env.example
+*.apk
+_bak_pingfix/
+**/build/
+**/.gradle/
+**/.dart_tool/
+**/local.properties
+**/.flutter-plugins-dependencies
+**/*.iml
+.DS_Store
+Thumbs.db

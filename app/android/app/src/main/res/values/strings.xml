@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  متن‌های بومی (تایل منوی کشویی و نوتیفیکیشن). این پوشه پیش‌فرض است و انگلیسی
+  است؛ نسخه‌ی فارسی در values-fa است. این متن‌ها خارج از فلاتر رندر می‌شوند، پس
+  از locale خودِ اپ در اندروید پیروی می‌کنند که از انتخاب زبانِ داخل اپ ست می‌شود.
+-->
+<resources>
+    <string name="app_name">Parsashonam</string>
+
+    <!-- برچسب تایل: سقف رسمی ۱۸ کاراکتر است -->
+    <string name="qs_tile_label">Parsashonam</string>
+    <string name="qs_state_off">Off</string>
+    <string name="qs_state_connecting">Connecting…</string>
+    <string name="qs_disconnect">Disconnect</string>
+</resources>

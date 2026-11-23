@@ -1,0 +1,96 @@
+name: freevpn
+description: Parsashonam — free v2ray client with secure config delivery (NOX-DEFENSE).
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ترجمه‌های خودِ ویجت‌های Material و جهت متن بر اساس زبان
+  flutter_localizations:
+    sdk: flutter
+
+  # رمزنگاری — double-DH envelope (باید interop-exact با ext-sodium سرور باشد)
+  sodium_libs: ^3.4.0        # + transitively: sodium
+
+  # شبکه + SPKI pinning
+  dio: ^5.7.0
+  basic_utils: ^5.7.0        # استخراج SPKI + EC keygen (امضاکننده‌ی نرم‌افزاری dev)
+  pointycastle: ^3.9.1       # ECDSA برای SoftwareDeviceSigner (فقط dev)
+
+  # هش/کمکی
+  crypto: ^3.0.5
+
+  # نگه‌داری امن device_id
+  flutter_secure_storage: ^9.2.2
+
+  # مدیریت state
+  provider: ^6.1.2
+
+  # هسته‌ی v2ray: اتصال (VpnService) + delay test سمت کلاینت.
+  # نسخه‌ی ۱.۰.۱۰ داخل packages/ کپی شده تا دو چیز را اضافه کنیم که بالادست ندارد:
+  #  ۱) allow-list اپ‌ها (addAllowedApplication) کنار bypass موجود
+  #  ۲) پینگ TCP محافظت‌شده با VpnService.protect تا اندازه‌گیری از داخل تونل رد نشود
+  flutter_v2ray:
+    path: packages/flutter_v2ray
+
+  # تبلیغات
+  google_mobile_ads: ^5.1.0
+
+  # باز کردن لینک بروزرسانی
+  url_launcher: ^6.3.0
+
+  # صحت دستگاه (فاز ۳)
+  # play_integrity_flutter: ^0.1.0   # یا MethodChannel به StandardIntegrityManager
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  # فقط ابزار ساخت آیکن؛ وارد APK نمی‌شود
+  flutter_launcher_icons: ^0.14.0
+
+# آیکن لانچر. لایه‌ی جلویی adaptive جداست چون اندروید لبه‌های آیکن را برش
+# می‌دهد و لوگوی دایره‌ای تمام‌قاب، بریده و بدشکل می‌شد.
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  image_path: "assets/icon/app_icon.png"
+  # هم‌رنگِ خودِ لوگو (نمونه‌برداری‌شده)، تا ماسکِ اندروید حاشیه‌ی ناجور نسازد
+  adaptive_icon_background: "#D1D6DA"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/manifest.json
+    # دو لایه‌ی انیمیشن لود اول (سرِ بی‌عینک + عینک). نسخه‌های ۱۰۲۴ در همین
+    # پوشه فقط ورودیِ ساخت آیکن لانچرند و باندل نمی‌شوند.
+    - assets/icon/splash_base.png
+    - assets/icon/splash_glasses.png
+
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Vazirmatn-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Vazirmatn-Bold.ttf
+          weight: 700
+
+    # فونت لاتین. همان وزن‌های وزیرمتن تا ضخامت دو خط در یک سطر یکی باشد.
+    # مجوز: SIL OFL 1.1 — assets/fonts/Inter-LICENSE.txt
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700

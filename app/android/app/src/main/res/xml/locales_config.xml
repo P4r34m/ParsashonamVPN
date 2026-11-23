@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  زبان‌هایی که اپ پشتیبانی می‌کند. در اندروید ۱۳+ با همین فهرست، گزینه‌ی زبان در
+  «تنظیمات ← برنامه‌ها ← Parsashonam ← زبان» هم ظاهر می‌شود و با انتخابِ داخل اپ
+  یکی است (هر دو LocaleManager.applicationLocales را می‌نویسند).
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="fa" />
+</locale-config>

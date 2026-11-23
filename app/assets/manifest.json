@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "kdf": "noxvpn/v1/kdf",
+  "keys": [
+    {
+      "key_id": 1,
+      "s_pub": "bzWZ05VdtioUr/tmkjyRhJRzBcdrc1XhLAU2BqWA4zI=",
+      "status": "active"
+    }
+  ]
+}

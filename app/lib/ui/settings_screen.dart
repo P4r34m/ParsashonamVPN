@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../l10n/strings.dart';
+import '../services/tile_bridge.dart';
+import '../state/app_state.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  /// null در گزینه‌ها یعنی «زبان سیستم».
+  static Future<void> _pickLanguage(BuildContext context, AppState app) async {
+    final t = S.of(context);
+    final choice = await showDialog<Object?>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(t.language),
+        children: [
+          // نام هر زبان عمداً ترجمه نمی‌شود و به خط خودش می‌ماند؛ فقط گزینه‌ی
+          // «زبان سیستم» باید به زبان جاری باشد.
+          for (final item in [
+            (null, t.languageSystem),
+            (const Locale('fa'), 'فارسی'),
+            (const Locale('en'), 'English'),
+          ])
+            ListTile(
+              title: Text(item.$2),
+              trailing: (app.locale?.languageCode ?? 'system') ==
+                      (item.$1?.languageCode ?? 'system')
+                  ? const Icon(Icons.check, color: Color(0xFF22C55E))
+                  : null,
+              onTap: () => Navigator.pop(ctx, item.$1 ?? 'system'),
+            ),
+        ],
+      ),
+    );
+
+    if (choice == null) return; // دیالوگ بدون انتخاب بسته شد
+    await app.setLocale(choice == 'system' ? null : choice as Locale);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final t = S.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(t.settingsTitle)),
+      body: ListView(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(t.version),
+            trailing: Text(app.appVersion),
+          ),
+          ListTile(
+            leading: const Icon(Icons.dns),
+            title: Text(t.serverCount),
+            trailing: Text('${app.servers.length}'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.refresh),
+            title: Text(t.refetchConfigs),
+            onTap: () async {
+              final f = await app.refreshConfigs();
+              if (f == null) await app.pingAll();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                // «به‌روز شد» فقط وقتی واقعاً از سرور آمده باشد
+                content: Text(switch (f) {
+                  null => t.configsUpdated,
+                  _ when app.configsStale && f.isNetwork => t.refreshKeptOldList,
+                  _ => f.message(t),
+                }),
+              ));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.language),
+            title: Text(t.language),
+            // نام هر زبان به خطِ خودش نوشته می‌شود؛ ترجمه‌کردنش گمراه‌کننده است.
+            subtitle: Text(switch (app.locale?.languageCode) {
+              'fa' => 'فارسی',
+              'en' => 'English',
+              _ => t.languageSystem,
+            }),
+            onTap: () => _pickLanguage(context, app),
+          ),
+          ListTile(
+            leading: const Icon(Icons.add_to_home_screen),
+            title: Text(t.addTile),
+            subtitle: Text(t.addTileSubtitle),
+            onTap: () async {
+              final added = await TileBridge.requestAddTile();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  // اندروید ۱۲ و پایین‌تر دیالوگ سیستمی ندارد
+                  content: Text(added ? t.addTileRequested : t.addTileUnsupported),
+                ),
+              );
+            },
+          ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              t.securityNote,
+              style: const TextStyle(color: Colors.white54),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
