@@ -34,15 +34,18 @@ class UpdateNotice extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Align(alignment: AlignmentDirectional.centerStart, child: DecoratedBox(
-            decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(14)),
-            child: Padding(padding: const EdgeInsets.all(12),
-              child: Icon(Icons.system_update_alt_rounded, color: colors.onPrimaryContainer, size: 28)),
-          )),
+          Center(
+            child: ClipOval(
+              child: Image.asset('assets/icon/logo_small.png',
+                  width: 72, height: 72, excludeFromSemantics: true),
+            ),
+          ),
           const SizedBox(height: 16),
-          Text(s.updateTitle(version), style: Theme.of(context).textTheme.titleLarge),
+          Text(s.updateTitle(version),
+              textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(onLater == null ? s.updateRequired : s.updateDownloadInfo,
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant, height: 1.5)),
           const SizedBox(height: 20),
           if (url != null)

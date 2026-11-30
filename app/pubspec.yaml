@@ -1,7 +1,7 @@
 name: freevpn
 description: Parsashonam — free v2ray client with secure config delivery (NOX-DEFENSE).
 publish_to: "none"
-version: 1.0.7+8
+version: 1.0.8+9
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -69,6 +69,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/manifest.json
+    - assets/icon/logo_small.png
     # دو لایه‌ی انیمیشن لود اول (سرِ بی‌عینک + عینک). نسخه‌های ۱۰۲۴ در همین
     # پوشه فقط ورودیِ ساخت آیکن لانچرند و باندل نمی‌شوند.
     - assets/icon/splash_base.png

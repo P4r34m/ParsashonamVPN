@@ -27,7 +27,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(s.updateShort));
       await tester.pumpAndSettle();
-      expect(find.text(s.updateTitle('1.0.7')), findsOneWidget);
+      final title = find.text(s.updateTitle('1.0.7'));
+      final logo = find.image(const AssetImage('assets/icon/logo_small.png'));
+      expect(tester.getCenter(logo).dx, closeTo(tester.getCenter(title).dx, 1));
+      expect(tester.widget<Text>(title).textAlign, TextAlign.center);
+      expect(s.updateDownloadInfo.split('\n'), hasLength(2));
       expect(find.text(s.updateDownloadInfo), findsOneWidget);
       await tester.tap(find.text(s.updateLater));
       await tester.pumpAndSettle();

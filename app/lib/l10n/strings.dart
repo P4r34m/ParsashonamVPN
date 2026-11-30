@@ -290,8 +290,8 @@ class S {
   // ------------------------------------------------------------------ فارسی
 
   String get updateDownloadInfo => this == S.fa
-      ? 'نسخهٔ تازه را همین‌جا دانلود کن. بعد از دانلود، اندروید برای نصب از تو تأیید می‌خواهد.'
-      : 'Download the update here. When it’s ready, Android will ask you to confirm installation.';
+      ? 'برای دانلود نسخهٔ جدید، دکمهٔ زیر را بزن.\nپس از دانلود، نصب را در اندروید تأیید کن.'
+      : 'Tap the button below to download the update.\nOnce it’s downloaded, confirm installation in Android.';
   String get updateLater => this == S.fa ? 'بعداً' : 'Later';
   String get updateShort => this == S.fa ? 'آپدیت' : 'Update';
   String updateTitle(String? version) {
@@ -334,7 +334,7 @@ class S {
     directUnavailable: 'فعلاً مسیر مستقیم وای‌فای یا دیتای گوشی در دسترس نیست.',
     languageSystem: 'زبان سیستم',
     updateAvailable: 'نسخهٔ جدید آماده است',
-    updateRequired: 'برای ادامه، آخرین نسخه را همین‌جا دانلود و نصب کن.',
+    updateRequired: 'برای ادامه، نسخهٔ جدید را دانلود کن.\nپس از دانلود، نصب را در اندروید تأیید کن.',
     updateAction: 'بروزرسانی',
     retry: 'تلاش مجدد',
     maintenanceTitle: 'در حال به‌روزرسانی سرویس',
@@ -475,7 +475,7 @@ class S {
     directUnavailable: 'A direct Wi-Fi or mobile data connection is currently unavailable.',
     languageSystem: 'System language',
     updateAvailable: 'An update is ready',
-    updateRequired: 'Download and install the latest version here to continue.',
+    updateRequired: 'Download the latest version to continue.\nOnce it’s downloaded, confirm installation in Android.',
     updateAction: 'Update',
     retry: 'Try again',
     maintenanceTitle: 'Service under maintenance',
