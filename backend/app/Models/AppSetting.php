@@ -15,6 +15,7 @@ class AppSetting extends Model
             'force_update'         => 'boolean',
             'ads_enabled'          => 'boolean',
             'announcement_enabled' => 'boolean',
+            'entry_banner_enabled' => 'boolean',
             'maintenance_mode'     => 'boolean',
 
             // --- اتصال به پنل ---

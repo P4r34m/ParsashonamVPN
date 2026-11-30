@@ -17,7 +17,7 @@ internal fun MainActivity.registerAppUpdate(messenger: BinaryMessenger) {
     MethodChannel(messenger, "freevpn/app_update").setMethodCallHandler { call, result ->
         try {
             when (call.method) {
-                "shareApk", "shareLink" -> {
+                "shareApk", "shareLink", "shareReport" -> {
                     val send = Intent(Intent.ACTION_SEND)
                     if (call.method == "shareApk") {
                         if (!applicationInfo.splitSourceDirs.isNullOrEmpty()) {
@@ -29,6 +29,9 @@ internal fun MainActivity.registerAppUpdate(messenger: BinaryMessenger) {
                         send.putExtra(Intent.EXTRA_STREAM, uri)
                         send.clipData = ClipData.newRawUri("APK", uri)
                         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } else if (call.method == "shareReport") {
+                        send.type = "text/plain"
+                        send.putExtra(Intent.EXTRA_TEXT, requireNotNull(call.argument<String>("text")))
                     } else {
                         val url = Uri.parse(requireNotNull(call.argument<String>("url")))
                         require(url.scheme == "https" && !url.host.isNullOrEmpty() && url.userInfo.isNullOrEmpty())

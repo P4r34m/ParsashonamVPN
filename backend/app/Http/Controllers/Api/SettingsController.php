@@ -28,7 +28,10 @@ class SettingsController extends Controller
                 'rewarded_id'     => $s->admob_rewarded_id,
             ],
             'announcement' => $s->announcement_enabled
-                ? ['enabled' => true, 'text' => $s->announcement]
+                ? ['enabled' => true, 'text' => $s->announcement, 'image_url' => $s->announcement_image_url]
+                : ['enabled' => false],
+            'entry_banner' => $s->entry_banner_enabled
+                ? ['enabled' => true, 'text' => $s->entry_banner_text, 'image_url' => $s->entry_banner_image_url]
                 : ['enabled' => false],
             'maintenance' => [
                 'enabled' => (bool) $s->maintenance_mode,

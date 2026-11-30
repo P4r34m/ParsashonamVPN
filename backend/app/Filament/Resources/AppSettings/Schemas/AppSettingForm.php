@@ -528,6 +528,15 @@ class AppSettingForm
                 Toggle::make('announcement_enabled')->label('نمایش اطلاعیه')->inline(false),
                 Toggle::make('maintenance_mode')->label('حالت نگهداری')->inline(false),
                 Textarea::make('announcement')->label('متن اطلاعیه')->columnSpanFull(),
+                TextInput::make('announcement_image_url')->label('لینک عکس اطلاعیه')
+                    ->placeholder('https://example.com/banner.jpg')
+                    ->helperText('اختیاری است. لینک مستقیم HTTPS عکس را وارد کنید.')
+                    ->rule('url:https')->maxLength(2048)->columnSpanFull(),
+                Toggle::make('entry_banner_enabled')->label('نمایش بنر هنگام ورود')->inline(false)->columnSpanFull(),
+                Textarea::make('entry_banner_text')->label('متن بنر هنگام ورود')->columnSpanFull(),
+                TextInput::make('entry_banner_image_url')->label('لینک عکس بنر هنگام ورود')
+                    ->placeholder('https://example.com/welcome.jpg')
+                    ->rule('url:https')->maxLength(2048)->columnSpanFull(),
                 TextInput::make('maintenance_message')->label('پیام حالت نگهداری')->columnSpanFull(),
             ]);
     }

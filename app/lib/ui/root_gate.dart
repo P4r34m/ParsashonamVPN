@@ -6,6 +6,7 @@ import '../services/app_update_service.dart';
 import '../services/settings_service.dart';
 import '../state/app_state.dart';
 import 'home_screen.dart';
+import 'widgets/entry_banner.dart';
 import 'widgets/update_notice.dart';
 import 'widgets/external_vpn_notice.dart';
 import 'widgets/splash_logo.dart';
@@ -25,18 +26,36 @@ class _RootGateState extends State<RootGate> {
   String? _offeredVersion;
   bool _vpnNoticeDismissed = false;
 
-  void _offerUpdate(AppState app) {
-    final version = app.settings.latestVersion;
-    final url = app.settings.updateUrl;
-    if (_offeredVersion == version ||
-        !SettingsService.hasUpdate(app.appVersion, version) ||
-        !AppUpdateService.canDownload(url)) {
-      return;
-    }
-    _offeredVersion = version;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || app.forceUpdate || app.maintenance) return;
-      openUpdateDialog(context, url!, version: version);
+  bool _dialogPending = false;
+  bool _entryShown = false;
+
+  void _offerHomeDialog(AppState app) {
+    if (_dialogPending || ModalRoute.isCurrentOf(context) != true) return;
+    final settings = app.settings;
+    final version = settings.latestVersion;
+    final url = settings.updateUrl;
+    final update = _offeredVersion != version &&
+        SettingsService.hasUpdate(app.appVersion, version) && AppUpdateService.canDownload(url);
+    if (!update && (_entryShown || !settings.hasEntryBanner)) return;
+    _dialogPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted || ModalRoute.isCurrentOf(context) != true || app.loading ||
+            app.forceUpdate || app.maintenance || (app.externalVpn && !_vpnNoticeDismissed && !app.isConnected && !app.isConnecting)) {
+          return;
+        }
+        if (update) {
+          _offeredVersion = version;
+          await openUpdateDialog(context, url!, version: version);
+        } else if (app.settings.hasEntryBanner) {
+          _entryShown = true;
+          await showDialog<void>(context: context, builder: (_) => EntryBannerDialog(
+            text: app.settings.entryBannerText, imageUrl: app.settings.entryBannerImageUrl,
+          ));
+        }
+      } finally {
+        if (mounted) setState(() => _dialogPending = false);
+      }
     });
   }
 
@@ -67,7 +86,7 @@ class _RootGateState extends State<RootGate> {
         onContinue: () => setState(() => _vpnNoticeDismissed = true),
       );
     }
-    _offerUpdate(app);
+    _offerHomeDialog(app);
     return const HomeScreen();
   }
 }

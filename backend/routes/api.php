@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AnnouncementImageController;
 use App\Http\Controllers\Api\AdsController;
 use App\Http\Controllers\Api\ClientReportController;
 use App\Http\Controllers\Api\ConfigController;
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->middleware('throttle:600,1,v1')->group(function () {
 
     // تنظیمات ریموت اپ (هر اجرا)
+    Route::get('announcement/images/{name}', [AnnouncementImageController::class, 'show'])
+        ->where('name', '[a-f0-9]{64}\.(jpg|png|webp)')->name('announcement.image');
     Route::get('settings', SettingsController::class);
 
     // ثبت‌نام دستگاه (یک‌بار در هر نصب) — لایه L3؛ سقفِ جدا و سخت‌تر ضد farming

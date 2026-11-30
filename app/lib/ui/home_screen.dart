@@ -51,9 +51,9 @@ class HomeScreen extends StatelessWidget {
               child: CustomScrollView(
                 slivers: [
                   if (app.settings.announcementEnabled &&
-                      (app.settings.announcementText?.isNotEmpty ?? false))
+                      ((app.settings.announcementText?.isNotEmpty ?? false) || app.settings.announcementImageUrl != null))
                     SliverToBoxAdapter(
-                      child: _announcement(context, app.settings.announcementText!),
+                      child: _announcement(context, app.settings.announcementText, app.settings.announcementImageUrl),
                     ),
                   if (app.configsStale && !_quotaReason(app))
                     SliverToBoxAdapter(child: _staleBanner(context, app)),
@@ -178,11 +178,19 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _announcement(BuildContext context, String text) => Container(
-        width: double.infinity,
+  Widget _announcement(BuildContext context, String? text, String? imageUrl) => ColoredBox(
         color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-        padding: const EdgeInsets.all(12),
-        child: Text(text, textAlign: TextAlign.center),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (imageUrl != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 180),
+              child: Image.network(imageUrl, fit: BoxFit.contain, cacheWidth: 1080,
+                semanticLabel: S.of(context).announcementImage,
+                errorBuilder: (context, error, stack) => const SizedBox.shrink()),
+            ),
+          if (text != null && text.isNotEmpty)
+            Padding(padding: const EdgeInsets.all(12), child: Text(text, textAlign: TextAlign.center)),
+        ]),
       );
 
   String _statusText(S s, ConnState state) => switch (state) {

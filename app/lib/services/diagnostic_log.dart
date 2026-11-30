@@ -19,6 +19,40 @@ String localLogTime(DateTime local) {
       'UTC${offset < 0 ? '-' : '+'}$hours:$minutes';
 }
 
+enum SupportLogLevel { info, warning, error }
+
+class DiagnosticEvent {
+  const DiagnosticEvent(this.time, this.timestamp, this.message, this.level);
+  final DateTime time;
+  final String timestamp;
+  final String message;
+  final SupportLogLevel level;
+
+  String get line => '$timestamp  [${level.name.toUpperCase()}] $message';
+
+  static SupportLogLevel levelFor(String event) {
+    if (event.startsWith('configs failure=') ||
+        event.endsWith('_FAILED') || event.endsWith('TUN_UNAVAILABLE')) {
+      return SupportLogLevel.error;
+    }
+    if (event.startsWith('/api/')) {
+      final status = int.tryParse(RegExp(r'\bhttp=(\d+)').firstMatch(event)?.group(1) ?? '');
+      if (status == null || status >= 500) return SupportLogLevel.error;
+      if (status >= 400 || RegExp(r' [A-Z][A-Z0-9-]*( |$)').hasMatch(event)) return SupportLogLevel.warning;
+    }
+    if (event == 'tunnel disconnected' || event.endsWith('ANDROID_REVOKED') ||
+        event.endsWith('no-response') || event == 'quota available=unknown' ||
+        event == 'quota available=false') {
+      return SupportLogLevel.warning;
+    }
+    if (event.startsWith('real-delay ')) {
+      final counts = RegExp(r'results=(\d+) responded=(\d+)').firstMatch(event);
+      if (counts != null && int.parse(counts[2]!) < int.parse(counts[1]!)) return SupportLogLevel.warning;
+    }
+    return SupportLogLevel.info;
+  }
+}
+
 class DiagnosticLog extends ChangeNotifier {
   static final instance = DiagnosticLog();
   static const _key = 'support_events_v1';
@@ -42,10 +76,27 @@ class DiagnosticLog extends ChangeNotifier {
     return at != null && !at.isAfter(now) && at.isAfter(now.subtract(_retention));
   }
 
-  String report(String version) {
+  List<DiagnosticEvent> events({String tunnel = ''}) {
     final now = DateTime.now();
-    return ['Parsashonam $version', ..._lines.where((line) => isRecent(line, now))].join('\n');
+    final events = <DiagnosticEvent>[];
+    for (final line in [..._lines, ...tunnel.split('\n')]) {
+      if (!isRecent(line, now)) continue;
+      final split = line.indexOf('  ');
+      final message = line.substring(split + 2);
+      events.add(DiagnosticEvent(_stamp(line)!, line.substring(0, split), message,
+          DiagnosticEvent.levelFor(message)));
+    }
+    // Keep recorded order for entries with the same second.
+    final indexed = events.indexed.toList()..sort((a, b) {
+      final byTime = a.$2.time.compareTo(b.$2.time);
+      return byTime == 0 ? a.$1.compareTo(b.$1) : byTime;
+    });
+    return [for (final entry in indexed) entry.$2];
   }
+
+  String report(String version, {String tunnel = '', SupportLogLevel? level}) =>
+      ['Parsashonam $version', for (final e in events(tunnel: tunnel))
+        if (level == null || e.level == level) e.line].join('\n');
 
   Future<void> restore() async {
     try {

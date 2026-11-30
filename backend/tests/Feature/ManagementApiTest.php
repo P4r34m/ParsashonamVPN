@@ -6,6 +6,8 @@ use App\Models\AppSetting;
 use App\Models\Server;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ManagementApiTest extends TestCase
@@ -62,6 +64,35 @@ class ManagementApiTest extends TestCase
         $this->deleteJson("$root/$id")->assertNoContent();
         $this->postJson("$root/bulk-delete", ['ids' => [$other]])->assertOk();
         $this->assertSame(0, Server::count());
+    }
+
+    public function test_banner_media_and_independent_entry_popup(): void
+    {
+        Storage::fake('local');
+        config(['app.url' => 'https://localhost']);
+        $settings = AppSetting::current();
+        $upload = self::BASE.'/announcement/image';
+        $this->postJson($upload)->assertUnauthorized();
+        $this->admin();
+        $id = $settings->getKey();
+        $this->patchJson(self::BASE."/settings/$id", [
+            'announcement_enabled' => true, 'announcement' => 'Top bar',
+            'entry_banner_enabled' => true, 'entry_banner_text' => 'Welcome',
+            'announcement_image_url' => 'https://example.com/header.png',
+        ])->assertOk();
+        $this->patchJson(self::BASE."/settings/$id", ['entry_banner_image_url' => 'http://invalid.test'])->assertUnprocessable();
+        $params = ['settings_id' => $id, 'target' => 'entry_banner'];
+        $this->postJson($upload, $params + ['image' => UploadedFile::fake()->create('bad.txt', 1, 'text/plain')])->assertUnprocessable();
+        $photo = UploadedFile::fake()->image('photo.jpg', 32, 20);
+        $this->postJson($upload, ['settings_id' => $id + 1, 'image' => $photo])->assertConflict();
+        $url = $this->postJson($upload, $params + ['image' => $photo])->assertOk()->json('image_url');
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->getJson('/api/v1/settings')->assertOk()
+            ->assertJsonPath('announcement.image_url', 'https://example.com/header.png')
+            ->assertJsonPath('entry_banner.image_url', $url)->assertJsonPath('entry_banner.text', 'Welcome');
+        $this->patchJson(self::BASE."/settings/$id", ['entry_banner_enabled' => false])->assertOk();
+        $this->getJson('/api/v1/settings')->assertJsonPath('entry_banner.enabled', false)
+            ->assertJsonMissingPath('entry_banner.image_url')->assertJsonPath('announcement.text', 'Top bar');
     }
 
     public function test_settings_crud_preserves_secrets_and_edits_display_units(): void

@@ -86,8 +86,14 @@ final class SettingsResource
         'اطلاع‌رسانی و نگهداری' => [
             'announcement_enabled' => ['نمایش اطلاعیه', 'boolean'],
             'announcement' => ['متن اطلاعیه', 'text'],
+            'announcement_image_url' => ['لینک HTTPS عکس اطلاعیه', 'text'],
             'maintenance_mode' => ['حالت نگهداری', 'boolean'],
             'maintenance_message' => ['پیام حالت نگهداری', 'text'],
+        ],
+        'بنر هنگام ورود' => [
+            'entry_banner_enabled' => ['نمایش بنر هنگام ورود', 'boolean'],
+            'entry_banner_text' => ['متن بنر هنگام ورود', 'text'],
+            'entry_banner_image_url' => ['لینک HTTPS عکس بنر هنگام ورود', 'text'],
         ],
         'اطلاعات تنظیمات' => [
             'config_rotation_id' => ['شناسه چرخش کانفیگ', 'readonly'],
@@ -192,7 +198,10 @@ final class SettingsResource
         $rules['telegram_thread_id'] = ['nullable', 'string', 'regex:/^[1-9][0-9]{0,15}$/'];
         $rules['telegram_bot_token'][] = 'regex:/^\d{5,}:[A-Za-z0-9_\-]{20,}$/';
         $rules['telegram_admin_ids'] = ['nullable', 'string', 'max:65535', 'regex:/^[\d۰-۹٠-٩\s,،;]*$/u'];
+        $rules['announcement_image_url'] = ['nullable', 'string', 'max:2048', 'url:https'];
         $rules['announcement'] = ['nullable', 'string', 'max:65535'];
+        $rules['entry_banner_text'] = $rules['announcement'];
+        $rules['entry_banner_image_url'] = $rules['announcement_image_url'];
         $rules['panel_api_key'] = ['nullable', 'string', 'max:8192'];
 
         $data = Validator::make($request->all(), $rules, [], $labels)->validate();

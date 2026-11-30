@@ -316,6 +316,15 @@ class S {
   String get updateDownloadInfo => this == S.fa
       ? 'برای دانلود نسخهٔ جدید، دکمهٔ زیر را بزنید.\nپس از دانلود، نصب را تأیید کنید.'
       : 'Tap the button below to download the update.\nAfter downloading, confirm installation.';
+  String get entryBannerTitle => this == S.fa ? 'پیام هنگام ورود' : 'Announcement';
+  String get imageLoadFailed => this == S.fa ? 'عکس بارگیری نشد.' : 'Image could not be loaded.';
+  String get announcementImage => this == S.fa ? 'تصویر اطلاعیه' : 'Announcement image';
+  String get logAll => this == S.fa ? 'همه' : 'All';
+  String get logInfo => this == S.fa ? 'اطلاعات' : 'Info';
+  String get logWarning => this == S.fa ? 'هشدار' : 'Warning';
+  String get logError => this == S.fa ? 'خطا' : 'Error';
+  String get noLogEvents => this == S.fa ? 'رویدادی برای نمایش نیست.' : 'No matching events.';
+  String get shareReport => this == S.fa ? 'ارسال گزارش' : 'Share report';
   String get checkingUpdateSize => this == S.fa ? 'در حال بررسی حجم دانلود…' : 'Checking download size…';
   String get unknownUpdateSize => this == S.fa ? 'حجم دانلود مشخص نیست.' : 'Download size unavailable.';
   String updateSize(int bytes) {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AnnouncementImageController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\ManagementController;
 use App\Http\Controllers\Admin\NotificationsController;
@@ -13,6 +14,7 @@ Route::prefix('admin/v1')->middleware(['throttle:180,1,admin-api', AuthenticateP
     Route::post('free-app/notifications/ack', [NotificationsController::class, 'ack']);
     Route::post('free-app/updates/publish', [UpdatePublicationController::class, 'publish']);
     Route::get('free-app/updates/status', [UpdatePublicationController::class, 'status']);
+    Route::post('announcement/image', [AnnouncementImageController::class, 'store']);
     Route::get('analytics/summary', [AnalyticsController::class, 'summary']);
     Route::get('analytics/installations', [AnalyticsController::class, 'installations']);
     Route::get('schema', [ManagementController::class, 'schema']);

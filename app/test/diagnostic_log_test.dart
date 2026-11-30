@@ -13,6 +13,20 @@ void main() {
     expect(DiagnosticLog.isRecent('unknown time', now), isFalse);
   });
 
+  test('merged support events keep their severity and sort by absolute time', () {
+    final log = DiagnosticLog();
+    addTearDown(log.dispose);
+    final now = DateTime.now();
+    log.configs('panel', 3, 0);
+    final tunnel = '${localLogTime(now.subtract(const Duration(minutes: 2)))}  tunnel-service CORE_START_FAILED';
+    final events = log.events(tunnel: tunnel);
+    expect(events.map((e) => e.level), [SupportLogLevel.error, SupportLogLevel.info]);
+    expect(log.report('test', tunnel: tunnel, level: SupportLogLevel.error), isNot(contains('source=panel')));
+    expect(SupportLogLevel.warning, DiagnosticEvent.levelFor('real-delay results=3 responded=2 direct-unavailable=0'));
+    expect(SupportLogLevel.error, DiagnosticEvent.levelFor('/api/v1/settings route=system http=503 API-DOWN-503'));
+    expect(SupportLogLevel.info, DiagnosticEvent.levelFor('tunnel stopped-by-app'));
+  });
+
   test('report identifies requests using safe fields and device timezone', () {
     final log = DiagnosticLog();
     addTearDown(log.dispose);
