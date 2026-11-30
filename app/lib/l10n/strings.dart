@@ -316,6 +316,15 @@ class S {
   String get updateDownloadInfo => this == S.fa
       ? 'برای دانلود نسخهٔ جدید، دکمهٔ زیر را بزنید.\nپس از دانلود، نصب را تأیید کنید.'
       : 'Tap the button below to download the update.\nAfter downloading, confirm installation.';
+  String get checkingUpdateSize => this == S.fa ? 'در حال بررسی حجم دانلود…' : 'Checking download size…';
+  String get unknownUpdateSize => this == S.fa ? 'حجم دانلود مشخص نیست.' : 'Download size unavailable.';
+  String updateSize(int bytes) {
+    final mb = (bytes / 1000000).toStringAsFixed(1);
+    if (this != S.fa) return 'Download size: $mb MB';
+    final number = mb.replaceAll('.', '٫').replaceAllMapped(RegExp('[0-9]'), (m) => _faDigits(int.parse(m[0]!)));
+    return 'حجم دانلود: $number مگابایت';
+  }
+
   String get updateLater => this == S.fa ? 'بعداً' : 'Later';
   String get updateShort => this == S.fa ? 'آپدیت' : 'Update';
   String updateTitle(String? version) {

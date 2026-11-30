@@ -1,18 +1,22 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
+import '../../l10n/strings.dart';
 import '../../services/app_update_service.dart';
 
 class AppUpdateButton extends StatefulWidget {
-  const AppUpdateButton({super.key, required this.url});
+  const AppUpdateButton({super.key, required this.url, this.readSize = AppUpdateService.downloadSize});
 
   final String url;
+  final Future<int?> Function(String url, CancelToken cancelToken) readSize;
 
   @override
   State<AppUpdateButton> createState() => _AppUpdateButtonState();
 }
 
 class _AppUpdateButtonState extends State<AppUpdateButton> {
+  final _sizeRequest = CancelToken();
+  late final _size = widget.readSize(widget.url, _sizeRequest);
   CancelToken? _download;
   bool _busy = false;
   bool _ready = false;
@@ -56,6 +60,7 @@ class _AppUpdateButtonState extends State<AppUpdateButton> {
 
   @override
   void dispose() {
+    _sizeRequest.cancel();
     _download?.cancel();
     super.dispose();
   }
@@ -67,6 +72,21 @@ class _AppUpdateButtonState extends State<AppUpdateButton> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        FutureBuilder<int?>(
+          future: _size,
+          builder: (context, snapshot) {
+            final s = S.of(context);
+            final size = snapshot.data;
+            return Text(
+              snapshot.connectionState != ConnectionState.done
+                  ? s.checkingUpdateSize
+                  : size == null ? s.unknownUpdateSize : s.updateSize(size),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelLarge,
+            );
+          },
+        ),
+        const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: _busy ? null : _update,
           icon: Icon(_ready ? Icons.system_update : Icons.download),

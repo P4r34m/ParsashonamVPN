@@ -20,6 +20,27 @@ class AppUpdateService {
         uri.userInfo.isEmpty;
   }
 
+  /// Inspect only the published APK's headers, before the user chooses to download it.
+  static Future<int?> downloadSize(String url, CancelToken cancelToken) async {
+    if (!canDownload(url)) return null;
+    final dio = Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 5),
+      followRedirects: false,
+    ));
+    try {
+      final response = await dio.head<void>(url, cancelToken: cancelToken,
+          options: Options(headers: {HttpHeaders.acceptEncodingHeader: 'identity'}));
+      if (response.statusCode != HttpStatus.ok) return null;
+      final length = int.tryParse(response.headers.value(HttpHeaders.contentLengthHeader) ?? '');
+      return length != null && length > 0 ? length : null;
+    } on DioException {
+      return null;
+    } finally {
+      dio.close(force: true);
+    }
+  }
+
   static Future<void> download(
     String url,
     ProgressCallback onProgress,
