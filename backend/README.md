@@ -1,3 +1,9 @@
+## اتصال FreeV2RayBot به مدیریت اپ
+
+در چت خصوصی ربات، در «پنل مدیریت اپ رایگان» آدرس پایه HTTPS همین بک‌اند، ایمیل و رمز حساب ادمین Filament را وارد کنید. برای مثال، آدرس پایه `https://app.example.com` است. ربات مسیر `/api/admin/v1` را به آن اضافه می‌کند. حساب باید به پنل `/admin` دسترسی داشته باشد. وب‌سرور باید هدر Authorization را به PHP-FPM برساند. پشت reverse proxy، HTTPS باید از پراکسی مورداعتماد به Laravel منتقل شود.
+
+`GET /api/admin/v1/schema` با HTTP Basic روی HTTPS، فهرست فیلدها و عملیات «سرورها» و «تنظیمات» را می‌دهد. API تغییرات را از بدنهٔ JSON می‌خواند. تنظیمات جزئی با PATCH ذخیره می‌شوند. مقدارهای ذخیره‌شدهٔ توکن تلگرام، کلید پاسارگارد و URI اتصال سرور در پاسخ‌های API نمایش داده نمی‌شوند.
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

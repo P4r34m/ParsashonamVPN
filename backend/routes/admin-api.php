@@ -1,0 +1,24 @@
+<?php
+
+use App\Http\Controllers\Admin\ManagementController;
+use App\Http\Middleware\AuthenticatePanelAdmin;
+use App\Services\Admin\SettingsResource;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('admin/v1')->middleware(['throttle:180,1,admin-api', AuthenticatePanelAdmin::class])->group(function () {
+    Route::get('schema', [ManagementController::class, 'schema']);
+    Route::post('servers/rotate', [ManagementController::class, 'rotate']);
+    Route::post('servers/reorder', [ManagementController::class, 'reorder']);
+    Route::get('settings/{model}/groups', [SettingsResource::class, 'groups'])->whereNumber('model');
+    Route::post('settings/{model}/test-panel', [SettingsResource::class, 'testPanel'])->whereNumber('model');
+    Route::post('settings/{model}/test-telegram', [SettingsResource::class, 'testTelegram'])->whereNumber('model');
+
+    Route::controller(ManagementController::class)->prefix('{resource}')->where(['resource' => 'servers|settings'])->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'save');
+        Route::post('bulk-delete', 'bulkDelete');
+        Route::get('{id}', 'show')->whereNumber('id');
+        Route::patch('{id}', 'save')->whereNumber('id');
+        Route::delete('{id}', 'destroy')->whereNumber('id');
+    });
+});

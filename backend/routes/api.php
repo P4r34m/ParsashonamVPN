@@ -49,3 +49,5 @@ Route::prefix('v1')->middleware('throttle:600,1,v1')->group(function () {
 // ۴۲۹ یعنی گوگل ۵ بار تکرار می‌کند و بعد پاداش کاربر برای همیشه گم می‌شود.
 // اعتبار از امضای ECDSA می‌آید، نه از محدودیت نرخ.
 Route::get('v1/ads/ssv', [AdsController::class, 'ssv'])->middleware('throttle:600,1');
+
+require __DIR__.'/admin-api.php';
