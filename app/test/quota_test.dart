@@ -1,12 +1,64 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freevpn/l10n/strings.dart';
 import 'package:freevpn/models/quota_status.dart';
 import 'package:freevpn/services/app_failure.dart';
+import 'package:freevpn/state/app_state.dart';
+import 'package:freevpn/ui/widgets/quota_card.dart';
+import 'package:provider/provider.dart';
+
+class _QuotaApp extends ChangeNotifier implements AppState {
+  _QuotaApp(this.quota);
+
+  @override
+  final QuotaStatus quota;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
+  testWidgets('quota card shows all amounts and the time together', (tester) async {
+    const gib = 1024 * 1024 * 1024;
+    final app = _QuotaApp(QuotaStatus(
+      enabled: true,
+      available: true,
+      subVersion: 1,
+      usedBytes: gib,
+      limitBytes: 5 * gib,
+      remainingBytes: 4 * gib,
+      usagePercent: 20,
+      expiresAt: DateTime.now().add(const Duration(days: 3, hours: 1)),
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: const Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(width: 340, child: QuotaCard()),
+          ),
+        ),
+      ),
+    ));
+
+    expect(find.text(S.en.quotaTotalLabel), findsOneWidget);
+    expect(find.text(S.en.quotaUsedLabel), findsOneWidget);
+    expect(find.text(S.en.quotaLeftLabel), findsOneWidget);
+    expect(find.text(S.en.bytes(5 * gib)), findsOneWidget);
+    expect(find.text(S.en.bytes(gib)), findsOneWidget);
+    expect(find.text(S.en.bytes(4 * gib)), findsOneWidget);
+    expect(find.text('Expires in 3 days'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
+  });
+
+
   group('QuotaStatus.fromJson', () {
     test('پاسخ کاملِ /quota', () {
       final q = QuotaStatus.fromJson({

@@ -102,22 +102,33 @@ void main() {
     });
   });
 
+  group('Subscription expiry', () {
+    test('shows days, hours, minutes, seconds and expiration', () {
+      expect(S.en.quotaExpiresIn(const Duration(days: 3)), 'Expires in 3 days');
+      expect(S.en.quotaExpiresIn(const Duration(hours: 1)), 'Expires in 1 hour');
+      expect(S.en.quotaExpiresIn(const Duration(minutes: 2)), 'Expires in 2 minutes');
+      expect(S.en.quotaExpiresIn(const Duration(milliseconds: 600)), 'Expires in 1 second');
+      expect(S.en.quotaExpiresIn(Duration.zero), 'Expired');
+      expect(S.fa.quotaExpiresIn(const Duration(days: 3)), '۳ روز تا پایان');
+    });
+  });
+
   group('SettingsService.needsForceUpdate', () {
     test('true when current < min', () {
-      expect(SettingsService.needsForceUpdate('1.2.0', '1.3.0', false), isTrue);
-      expect(SettingsService.needsForceUpdate('1.0.9', '1.1.0', false), isTrue);
-      expect(SettingsService.needsForceUpdate('0.9.9', '1.0.0', false), isTrue);
+      expect(SettingsService.needsForceUpdate('1.2.0', '1.3.0', false, '2.0.0'), isTrue);
+      expect(SettingsService.needsForceUpdate('1.0.9', '1.1.0', false, '2.0.0'), isTrue);
+      expect(SettingsService.needsForceUpdate('0.9.9', '1.0.0', false, '2.0.0'), isTrue);
     });
 
-    test('true when force flag set even if current >= min', () {
-      expect(SettingsService.needsForceUpdate('2.0.0', '1.0.0', true), isTrue);
-      expect(SettingsService.needsForceUpdate('1.0.0', '1.0.0', true), isTrue);
+    test('force flag applies only before reaching the latest version', () {
+      expect(SettingsService.needsForceUpdate('2.0.0', '1.0.0', true, '2.0.0'), isFalse);
+      expect(SettingsService.needsForceUpdate('1.0.0', '1.0.0', true, '2.0.0'), isTrue);
     });
 
     test('false when current >= min and no force flag', () {
-      expect(SettingsService.needsForceUpdate('1.3.0', '1.3.0', false), isFalse);
-      expect(SettingsService.needsForceUpdate('2.0.0', '1.3.0', false), isFalse);
-      expect(SettingsService.needsForceUpdate('1.3.1', '1.3.0', false), isFalse);
+      expect(SettingsService.needsForceUpdate('1.3.0', '1.3.0', false, '2.0.0'), isFalse);
+      expect(SettingsService.needsForceUpdate('2.0.0', '1.3.0', false, '2.0.0'), isFalse);
+      expect(SettingsService.needsForceUpdate('1.3.1', '1.3.0', false, '2.0.0'), isFalse);
     });
   });
 

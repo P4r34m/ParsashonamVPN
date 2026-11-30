@@ -290,41 +290,31 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await _loadLocale();
     notifyListeners();
 
-    // اجرای دوباره (نه بارِ اول): با تنظیمات و فهرستِ آخرین بار فوراً بالا بیا و
-    // تازه‌سازی را پشتِ صحنه انجام بده. قبلاً اسپلش تا جوابِ /settings و /configs
-    // می‌ماند — روی شبکه‌ی ضعیف یا تونلِ کند تا ده‌ها ثانیه (هر کدام ۸ ثانیه تایم‌اوت).
     final cachedSettings = await SettingsService.cached();
-    final cachedConfigs = cachedSettings == null ? null : await ConfigCache.load();
-    if (cachedSettings != null && cachedConfigs != null) {
-      _applySettings(cachedSettings);
-      if (!forceUpdate && !maintenance) {
-        servers = cachedConfigs.servers;
-        configsFetchedAt = cachedConfigs.savedAt;
-        _reselectIfGone();
-        if (!_settingsReady.isCompleted) _settingsReady.complete();
-        loading = false;
-        notifyListeners();
-        unawaited(pingAll());
-        unawaited(_bootstrapNetwork(fromCache: true));
-        return;
-      }
+    if (cachedSettings != null) _applySettings(cachedSettings);
+    final cachedConfigs = await ConfigCache.load();
+    if (cachedConfigs != null) {
+      servers = cachedConfigs.servers;
+      configsFetchedAt = cachedConfigs.savedAt;
+      _reselectIfGone();
     }
-    await _bootstrapNetwork(fromCache: false);
+
+    // Check for a required update before opening the home screen.
+    await _bootstrapNetwork();
   }
 
   void _applySettings(RemoteSettings s) {
     settings = s;
-    forceUpdate = SettingsService.needsForceUpdate(appVersion, s.minVersion, s.forceUpdate);
+    forceUpdate = SettingsService.needsForceUpdate(appVersion, s.minVersion, s.forceUpdate, s.latestVersion);
     maintenance = s.maintenanceEnabled;
   }
 
-  Future<void> _bootstrapNetwork({required bool fromCache}) async {
+  Future<void> _bootstrapNetwork() async {
     try {
       _applySettings(await settingsService.fetch().timeout(const Duration(seconds: 8)));
     } catch (e) {
       // عمداً بی‌صدا: بدون تنظیمات ریموت هم اپ کار می‌کند (یا با نسخه‌ی کش‌شده)
       debugPrint('[settings] ${AppFailure.from(e)}');
-      if (!fromCache) _applySettings(RemoteSettings.defaults());
     }
 
     // راه‌اندازی AdMob و هسته‌ی v2ray اینجا نیست؛ به startDeferredInit منتقل شد.

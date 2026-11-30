@@ -33,12 +33,12 @@ class SettingsService {
     }
   }
 
-  /// آیا نسخه‌ی فعلی [current] کمتر از [min] است؟ (اجبار بروزرسانی)
-  static bool needsForceUpdate(String current, String min, bool forceFlag) {
-    return forceFlag || _cmp(current, min) < 0;
+  static bool hasUpdate(String current, String latest) => _cmp(current, latest) < 0;
+
+  static bool needsForceUpdate(String current, String min, bool forceFlag, String latest) {
+    return hasUpdate(current, min) || (forceFlag && hasUpdate(current, latest));
   }
 
-  /// مقایسه‌ی نسخه‌ی معنایی. خروجی: -1 اگر a<b، 0 اگر برابر، 1 اگر a>b.
   static int _cmp(String a, String b) {
     final pa = a.split('.').map((e) => int.tryParse(e) ?? 0).toList();
     final pb = b.split('.').map((e) => int.tryParse(e) ?? 0).toList();

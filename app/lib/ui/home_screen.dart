@@ -38,41 +38,49 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            if (app.settings.announcementEnabled && (app.settings.announcementText?.isNotEmpty ?? false))
-              _announcement(context, app.settings.announcementText!),
-            // حجمِ تمام‌شده/اشتراکِ غیرفعال را کارت سهمیه می‌گوید، نه بنرِ «فهرست قدیمی»
-            if (app.configsStale && !_quotaReason(app)) _staleBanner(context, app),
-            const QuotaCard(),
             Expanded(
-              child: app.servers.isEmpty && app.loadFailure != null
-                  ? _loadFailed(context, app, app.loadFailure!)
-                  // روی گوشیِ کوتاه (یا با کارت سهمیه) نباید سرریز کند؛ وسط‌چین می‌ماند
-                  : LayoutBuilder(
-                      builder: (context, box) => SingleChildScrollView(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: box.maxHeight),
-                          child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ConnectButton(
-                    state: (app.busy && !app.isConnected) ? ConnState.connecting : app.conn,
-                    onTap: app.toggleConnection,
+              child: CustomScrollView(
+                slivers: [
+                  if (app.settings.announcementEnabled &&
+                      (app.settings.announcementText?.isNotEmpty ?? false))
+                    SliverToBoxAdapter(
+                      child: _announcement(context, app.settings.announcementText!),
+                    ),
+                  if (app.configsStale && !_quotaReason(app))
+                    SliverToBoxAdapter(child: _staleBanner(context, app)),
+                  const SliverToBoxAdapter(child: QuotaCard()),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: app.servers.isEmpty && app.loadFailure != null
+                        ? _loadFailed(context, app, app.loadFailure!)
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const SizedBox(height: 16),
+                              ConnectButton(
+                                state: (app.busy && !app.isConnected)
+                                    ? ConnState.connecting
+                                    : app.conn,
+                                onTap: app.toggleConnection,
+                              ),
+                              const SizedBox(height: 24),
+                              Text(
+                                _statusText(S.of(context), app.conn),
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              if (app.isConnected) _stats(context, app),
+                              if (app.tunnelWarning != null)
+                                _tunnelWarning(context, app.tunnelWarning!),
+                              const SizedBox(height: 24),
+                              _modeSelector(context, app),
+                              const SizedBox(height: 16),
+                              _currentServer(context, app),
+                              const SizedBox(height: 16),
+                            ],
+                          ),
                   ),
-                  const SizedBox(height: 24),
-                  Text(_statusText(S.of(context), app.conn),
-                      style: Theme.of(context).textTheme.titleMedium),
-                  if (app.isConnected) _stats(context, app),
-                  if (app.tunnelWarning != null) _tunnelWarning(context, app.tunnelWarning!),
-                  const SizedBox(height: 24),
-                  _modeSelector(context, app),
-                  const SizedBox(height: 16),
-                  _currentServer(context, app),
-                  const SizedBox(height: 16),
                 ],
               ),
-                        ),
-                      ),
-                    ),
             ),
             if (app.ads.enabled) BannerAdWidget(ads: app.ads),
           ],
@@ -136,7 +144,7 @@ class HomeScreen extends StatelessWidget {
       title: f.kind == FailureKind.noServers ? null : s.loadFailedTitle,
       onRetry: app.reloadConfigs,
       updateUrl: app.settings.updateUrl,
-      onUpdate: (url) => openUpdateLink(app, url),
+      onUpdate: (url) => openUpdateDialog(context, url),
     );
   }
 

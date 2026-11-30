@@ -433,8 +433,8 @@ class AppSettingForm
             ->schema([
                 TextInput::make('min_version')->label('حداقل نسخه‌ی مجاز')->required()->default('1.0.0'),
                 TextInput::make('latest_version')->label('آخرین نسخه')->required()->default('1.0.0'),
-                Toggle::make('force_update')->label('اجبار به بروزرسانی')->inline(false),
-                TextInput::make('update_url')->label('لینک دانلود نسخه‌ی جدید')->url(),
+                Toggle::make('force_update')->label('اجبار به نصب آخرین نسخه')->inline(false),
+                TextInput::make('update_url')->label('لینک مستقیم HTTPS فایل APK')->url()->helperText('لینک باید خود فایل APK را برگرداند.'),
             ]);
     }
 

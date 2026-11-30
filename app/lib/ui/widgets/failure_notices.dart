@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/strings.dart';
 import '../../services/app_failure.dart';
+import '../../services/app_update_service.dart';
 import '../../state/app_state.dart';
 import '../server_list_screen.dart';
 import 'failure_view.dart';
@@ -79,8 +80,14 @@ class _FailureNoticesState extends State<FailureNotices> {
         );
       case FailureAction.update:
         final url = _app.settings.updateUrl;
-        if (url == null) return null;
-        return SnackBarAction(label: s.updateAction, onPressed: () => openUpdateLink(_app, url));
+        if (!AppUpdateService.canDownload(url)) return null;
+        return SnackBarAction(
+          label: s.updateAction,
+          onPressed: () {
+            final navigatorContext = widget.navigatorKey.currentContext;
+            if (navigatorContext != null) openUpdateDialog(navigatorContext, url!);
+          },
+        );
       case FailureAction.none:
         return null;
     }

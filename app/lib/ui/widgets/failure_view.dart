@@ -1,22 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/strings.dart';
 import '../../services/app_failure.dart';
-import '../../state/app_state.dart';
+import '../../services/app_update_service.dart';
+import 'app_update_button.dart';
 import '../../theme.dart';
 
-/// باز کردن لینک بروزرسانی؛ شکستش (نبودِ مرورگر، URL خرابِ ادمین) پیام دارد.
-Future<void> openUpdateLink(AppState app, String url) async {
-  var ok = false;
-  try {
-    final uri = Uri.parse(url);
-    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } catch (_) {
-    ok = false;
-  }
-  if (!ok) app.showFailure(const AppFailure(FailureKind.cannotOpenLink));
+Future<void> openUpdateDialog(BuildContext context, String url) async {
+  if (!AppUpdateService.canDownload(url)) return;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(S.of(context).updateAvailable),
+      content: AppUpdateButton(url: url),
+    ),
+  );
 }
 
 IconData _iconFor(AppFailure f) => switch (f.kind) {
@@ -58,7 +57,7 @@ class FailureView extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
-    final wantsUpdate = failure.action == FailureAction.update && updateUrl != null && onUpdate != null;
+    final wantsUpdate = failure.action == FailureAction.update && AppUpdateService.canDownload(updateUrl) && onUpdate != null;
     final canRetry = failure.action != FailureAction.none && onRetry != null;
 
     return Center(

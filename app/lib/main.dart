@@ -15,6 +15,7 @@ import 'security/integrity_provider.dart';
 import 'security/secure_config_client.dart';
 import 'security/vpn_manifest.dart';
 import 'services/ads_service.dart';
+import 'services/app_update_service.dart';
 import 'services/app_failure.dart';
 import 'services/ping_service.dart';
 import 'services/settings_service.dart';
@@ -73,13 +74,15 @@ Future<void> main() async {
   // در production کلید در StrongBox؛ برای تست روی امولاتور می‌توان SoftwareDeviceSigner() گذاشت.
   final DeviceSigner signer = StrongBoxDeviceSigner();
 
+  final appVersion = await AppUpdateService.installedVersion() ?? AppConfig.appVersion;
+
   final client = SecureConfigClient(
     sodium: sodium,
     manifest: manifest,
     dio: dio,
     signer: signer,
     integrity: DevIntegrityProvider(), // production: Play Integrity واقعی
-    appVersion: AppConfig.appVersion,
+    appVersion: appVersion,
   );
 
   final vpn = VpnConnectionService();
@@ -89,7 +92,7 @@ Future<void> main() async {
     vpn: vpn,
     pingService: PingService(vpn),
     ads: AdsService(),
-    appVersion: AppConfig.appVersion,
+    appVersion: appVersion,
   )..bootstrap();
 
   runApp(

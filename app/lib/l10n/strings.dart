@@ -99,7 +99,14 @@ class S {
     required this.quotaUsed,
     required this.quotaLeft,
     required this.quotaUnlimited,
-    required this.quotaRenewsIn,
+    required this.quotaTitle,
+    required this.quotaTotalLabel,
+    required this.quotaUsedLabel,
+    required this.quotaLeftLabel,
+    required this.quotaNotProvided,
+    required this.quotaUnavailable,
+    required this.quotaNoExpiry,
+    required this.quotaExpiresIn,
     required this.quotaOnHold,
     required this.quotaExhaustedTitle,
     required this.quotaInactiveTitle,
@@ -233,7 +240,14 @@ class S {
   final String Function(String used, String total) quotaUsed;
   final String Function(String left) quotaLeft;
   final String quotaUnlimited;
-  final String Function(int days) quotaRenewsIn;
+  final String quotaTitle;
+  final String quotaTotalLabel;
+  final String quotaUsedLabel;
+  final String quotaLeftLabel;
+  final String quotaNotProvided;
+  final String quotaUnavailable;
+  final String quotaNoExpiry;
+  final String Function(Duration remaining) quotaExpiresIn;
   final String quotaOnHold;
   final String quotaExhaustedTitle;
   final String quotaInactiveTitle;
@@ -377,7 +391,14 @@ class S {
     quotaUsed: (used, total) => '$used از $total مصرف شده',
     quotaLeft: (left) => '$left باقی مانده',
     quotaUnlimited: 'حجم نامحدود',
-    quotaRenewsIn: (d) => d <= 0 ? 'امروز تمدید می‌شود' : '${_faDigits(d)} روز تا تمدید',
+    quotaTitle: 'وضعیت اشتراک',
+    quotaTotalLabel: 'حجم کل',
+    quotaUsedLabel: 'مصرف‌شده',
+    quotaLeftLabel: 'باقی‌مانده',
+    quotaNotProvided: 'این سرویس اطلاعات سهمیه را ارائه نمی‌کند.',
+    quotaUnavailable: 'اطلاعات سهمیه فعلاً در دسترس نیست.',
+    quotaNoExpiry: 'بدون تاریخ انقضا',
+    quotaExpiresIn: (remaining) => _formatExpiry(remaining, fa: true),
     quotaOnHold: 'دوره‌ات با اولین اتصال شروع می‌شود',
     quotaExhaustedTitle: 'حجمت تمام شد',
     quotaInactiveTitle: 'اشتراک فعال نیست',
@@ -507,7 +528,14 @@ class S {
     quotaUsed: (used, total) => '$used of $total used',
     quotaLeft: (left) => '$left left',
     quotaUnlimited: 'Unlimited data',
-    quotaRenewsIn: (d) => d <= 0 ? 'Renews today' : (d == 1 ? 'Renews in 1 day' : 'Renews in $d days'),
+    quotaTitle: 'Subscription',
+    quotaTotalLabel: 'Total data',
+    quotaUsedLabel: 'Used',
+    quotaLeftLabel: 'Remaining',
+    quotaNotProvided: 'This service does not report a data quota.',
+    quotaUnavailable: 'Quota details are currently unavailable.',
+    quotaNoExpiry: 'No expiry date',
+    quotaExpiresIn: (remaining) => _formatExpiry(remaining, fa: false),
     quotaOnHold: 'Your period starts on your first connection',
     quotaExhaustedTitle: 'Your data is used up',
     quotaInactiveTitle: 'Subscription inactive',
@@ -528,6 +556,19 @@ class S {
 
 /// حجم برای نمایش به کاربر: «۵٫۲ گیگ» / «5.2 GB». یک رقم اعشار بس است؛ بیشتر
 /// فقط شلوغ می‌کند.
+String _formatExpiry(Duration remaining, {required bool fa}) {
+  if (remaining <= Duration.zero) return fa ? 'زمان اشتراک تمام شد' : 'Expired';
+  final (amount, unitFa, unitEn) = switch (remaining) {
+    final d when d.inDays > 0 => (d.inDays, 'روز', 'day'),
+    final d when d.inHours > 0 => (d.inHours, 'ساعت', 'hour'),
+    final d when d.inMinutes > 0 => (d.inMinutes, 'دقیقه', 'minute'),
+    final d => ((d.inMilliseconds / 1000).ceil(), 'ثانیه', 'second'),
+  };
+  return fa
+      ? '${_faDigits(amount)} $unitFa تا پایان'
+      : 'Expires in $amount $unitEn${amount == 1 ? '' : 's'}';
+}
+
 String _fmtBytes(int b, {required bool fa}) {
   const mb = 1024 * 1024;
   const gb = mb * 1024;

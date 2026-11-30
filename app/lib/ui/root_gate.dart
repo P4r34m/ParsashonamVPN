@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
+import '../services/app_update_service.dart';
+import '../services/settings_service.dart';
 import '../state/app_state.dart';
 import 'home_screen.dart';
-import 'widgets/failure_view.dart';
+import 'widgets/app_update_button.dart';
 import 'widgets/splash_logo.dart';
 
 /// بر اساس وضعیت AppState صفحه‌ی مناسب را نشان می‌دهد.
@@ -19,6 +21,36 @@ class _RootGateState extends State<RootGate> {
   /// انیمیشن لود اول تمام شده؟ اگر بارگذاری سریع‌تر از انیمیشن تمام شود،
   /// بدون این پرچم عینک وسط سقوط قطع می‌شد و یک‌باره صفحه‌ی اصلی می‌آمد.
   bool _introDone = false;
+  String? _offeredVersion;
+
+  void _offerUpdate(AppState app) {
+    final version = app.settings.latestVersion;
+    final url = app.settings.updateUrl;
+    if (_offeredVersion == version ||
+        !SettingsService.hasUpdate(app.appVersion, version) ||
+        !AppUpdateService.canDownload(url)) {
+      return;
+    }
+    _offeredVersion = version;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || app.forceUpdate || app.maintenance) return;
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(S.of(context).updateAvailable),
+          content: AppUpdateButton(key: ValueKey(url), url: url!),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(Localizations.localeOf(context).languageCode == 'fa'
+                  ? 'بعداً'
+                  : 'Later'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +68,10 @@ class _RootGateState extends State<RootGate> {
       );
     }
     if (app.forceUpdate) return _Update(url: app.settings.updateUrl);
-    if (app.maintenance) return _Maintenance(message: app.settings.maintenanceMessage);
+    if (app.maintenance) {
+      return _Maintenance(message: app.settings.maintenanceMessage);
+    }
+    _offerUpdate(app);
     return const HomeScreen();
   }
 }
@@ -90,18 +125,21 @@ class _Update extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.system_update, size: 72, color: Color(0xFF3B82F6)),
+              const Icon(Icons.system_update,
+                  size: 72, color: Color(0xFF3B82F6)),
               const SizedBox(height: 16),
               Text(s.updateAvailable, style: const TextStyle(fontSize: 20)),
               const SizedBox(height: 8),
               Text(s.updateRequired, textAlign: TextAlign.center),
               const SizedBox(height: 24),
-              if (url != null)
-                FilledButton.icon(
-                  icon: const Icon(Icons.download),
-                  label: Text(s.updateAction),
-                  // URL خرابِ ادمین یا نبودِ مرورگر قبلاً استثنای رهاشده بود
-                  onPressed: () => openUpdateLink(context.read<AppState>(), url!),
+              if (AppUpdateService.canDownload(url))
+                AppUpdateButton(key: ValueKey(url), url: url!)
+              else
+                Text(
+                  Localizations.localeOf(context).languageCode == 'fa'
+                      ? 'لینک دانلود نسخه در دسترس نیست.'
+                      : 'The update download link is unavailable.',
+                  textAlign: TextAlign.center,
                 ),
               const SizedBox(height: 8),
               // همیشه راه خروج بده تا صفحه dead-end نشود
@@ -130,11 +168,13 @@ class _Maintenance extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.build_circle_outlined, size: 72, color: Color(0xFFF59E0B)),
+              const Icon(Icons.build_circle_outlined,
+                  size: 72, color: Color(0xFFF59E0B)),
               const SizedBox(height: 16),
               Text(s.maintenanceTitle, style: const TextStyle(fontSize: 20)),
               const SizedBox(height: 8),
-              Text(message ?? s.maintenanceDefault, textAlign: TextAlign.center),
+              Text(message ?? s.maintenanceDefault,
+                  textAlign: TextAlign.center),
               const SizedBox(height: 24),
               FilledButton.icon(
                 icon: const Icon(Icons.refresh),
