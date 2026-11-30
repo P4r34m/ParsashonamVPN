@@ -31,7 +31,7 @@ void main() {
       limitBytes: 5 * gib,
       remainingBytes: 4 * gib,
       usagePercent: 20,
-      expiresAt: DateTime.now().add(const Duration(days: 3, hours: 1)),
+      expiresAt: DateTime.now().add(const Duration(days: 2, hours: 23, minutes: 30)),
     ));
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -51,7 +51,7 @@ void main() {
     expect(find.text(S.en.bytes(5 * gib)), findsOneWidget);
     expect(find.text(S.en.bytes(gib)), findsOneWidget);
     expect(find.text(S.en.bytes(4 * gib)), findsOneWidget);
-    expect(find.text('Expires in 3 days'), findsOneWidget);
+    expect(find.text('Expires in 2 days and 23 hours'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());

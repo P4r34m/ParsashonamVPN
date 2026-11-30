@@ -182,7 +182,11 @@ class _QuotaCountdownState extends State<_QuotaCountdown> {
     final remaining = widget.expiresAt.difference(DateTime.now());
     _timer?.cancel();
     if (remaining > Duration.zero) {
-      final step = remaining.inMinutes >= 1 ? 60000 : 1000;
+      final step = switch (remaining) {
+        final d when d.inDays > 0 => Duration.millisecondsPerHour,
+        final d when d.inMinutes > 0 => Duration.millisecondsPerMinute,
+        _ => Duration.millisecondsPerSecond,
+      };
       _timer = Timer(
           Duration(milliseconds: remaining.inMilliseconds % step + 1),
           () => setState(() {}));

@@ -15,49 +15,41 @@ String flagEmoji(String? code) {
 /// نشانگر پینگ با رنگ کیفیت — مشترک بین لیست سرورها و کارت صفحه‌ی اصلی.
 /// null = در حال اندازه‌گیری، منفی = بی‌پاسخ، صفر یا بیشتر = میلی‌ثانیه.
 class PingBadge extends StatelessWidget {
-  const PingBadge({super.key, required this.ping, this.verified = true});
+  const PingBadge({super.key, required this.ping, this.tcp, this.verified = true});
 
   final int? ping;
-
-  /// عدد از تستِ واقعی آمده؟ false = فقط TCP (ممکن است جعبه‌ی DPI جوابش را داده
-  /// باشد)، پس خاکستری نشان داده می‌شود تا «خوب» به نظر نرسد.
+  final int? tcp;
   final bool verified;
 
-  /// مثل V2rayNG: هر تستِ موفق سبز است. تأخیرِ واقعی (دست‌دهیِ پروتکل + TLS +
-  /// درخواست) طبیعتاً ۳۰۰ تا ۸۰۰ میلی‌ثانیه است؛ رنگ‌بندیِ آستانه‌ای همه‌ی سرورهای
-  /// سالم را قرمز نشان می‌داد. فقط «وصل نمی‌شود» قرمز است.
-  static Color colorFor(int ms) => const Color(0xFF009966); // colorPing در V2rayNG
+  static Color colorFor(int ms) => const Color(0xFF009966);
 
   @override
   Widget build(BuildContext context) {
-    if (ping == null) {
-      return const SizedBox(
-        width: 18, height: 18,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
-    }
-    final s = S.of(context);
-    if (ping! < 0) {
-      // مثل V2rayNG: «-1 ms» با colorPingRed
-      return Tooltip(
-        message: s.pingNoConnect,
-        child: const Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text('-1 ms', style: TextStyle(color: Color(0xFFFF0099), fontWeight: FontWeight.bold)),
+    final labels = S.of(context);
+    Widget metric(String name, int? ms, {required bool isHttp}) {
+      final ok = ms != null && ms >= 0;
+      final value = ms == null ? '—' : (ok ? '$ms ms' : '×');
+      return Text(
+        '$name $value',
+        textDirection: TextDirection.ltr,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: isHttp ? FontWeight.bold : FontWeight.normal,
+          color: ok && isHttp ? colorFor(ms) : Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       );
     }
-    // «120 ms» متن لاتین است؛ داخل چیدمان RTL باید صریحاً LTR شود وگرنه جابه‌جا می‌شود.
-    final text = Directionality(
-      textDirection: TextDirection.ltr,
-      child: Text(
-        '$ping ms',
-        style: verified
-            ? TextStyle(color: colorFor(ping!), fontWeight: FontWeight.bold)
-            : TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (tcp != null)
+          Tooltip(message: labels.pingUnverified, child: metric('TCP', tcp, isHttp: false)),
+        if (verified) metric('HTTP', ping, isHttp: true),
+        if (!verified && tcp == null) const Text('—'),
+      ],
     );
-    return verified ? text : Tooltip(message: s.pingUnverified, child: text);
   }
 }
 
@@ -69,11 +61,13 @@ class ServerTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.verified = true,
+    this.tcp,
     this.badge,
   });
 
   final VpnServerConfig server;
   final int? ping; // null=در حال تست، -1=ناموفق، >=0 ms
+  final int? tcp;
   final bool selected;
   final VoidCallback onTap;
   final bool verified;
@@ -101,7 +95,7 @@ class ServerTile extends StatelessWidget {
           ],
         ),
         subtitle: Text(server.protocol.toUpperCase()),
-        trailing: PingBadge(ping: ping, verified: verified),
+        trailing: PingBadge(ping: ping, tcp: tcp, verified: verified),
         selected: selected,
         selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
       ),

@@ -8,7 +8,8 @@ public class AppConfigs {
     public static V2rayConfig V2RAY_CONFIG = null;
     public static V2RAY_STATES V2RAY_STATE = V2RAY_STATES.V2RAY_DISCONNECTED;
     public static boolean ENABLE_TRAFFIC_AND_SPEED_STATICS = true;
-    public static String DELAY_URL;
+    public static final String EXTRA_DELAY_URL = "DELAY_URL";
+    public static final String EXTRA_DELAY_RECEIVER = "DELAY_RECEIVER";
     public static String NOTIFICATION_DISCONNECT_BUTTON_NAME;
 
     public enum V2RAY_SERVICE_COMMANDS {

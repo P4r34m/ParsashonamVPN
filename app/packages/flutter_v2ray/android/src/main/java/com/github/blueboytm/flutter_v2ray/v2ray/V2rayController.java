@@ -6,7 +6,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
 
-import com.github.blueboytm.flutter_v2ray.v2ray.core.V2rayCoreManager;
+import android.os.Bundle;
+import android.os.ResultReceiver;
 import com.github.blueboytm.flutter_v2ray.v2ray.services.V2rayProxyOnlyService;
 import com.github.blueboytm.flutter_v2ray.v2ray.services.V2rayVPNService;
 import com.github.blueboytm.flutter_v2ray.v2ray.utils.AppConfigs;
@@ -84,7 +85,7 @@ public class V2rayController {
         AppConfigs.V2RAY_CONFIG = null;
     }
 
-    public static long getConnectedV2rayServerDelay(Context context) {
+    public static long getConnectedV2rayServerDelay(Context context, String url) {
         if (V2rayController.getConnectionState() != AppConfigs.V2RAY_STATES.V2RAY_CONNECTED) {
             return -1;
         }
@@ -100,31 +101,20 @@ public class V2rayController {
 
         final CountDownLatch latch = new CountDownLatch(1);
         check_delay.putExtra("COMMAND", AppConfigs.V2RAY_SERVICE_COMMANDS.MEASURE_DELAY);
-        context.startService(check_delay);
-        BroadcastReceiver receiver = new BroadcastReceiver() {
+        check_delay.putExtra(AppConfigs.EXTRA_DELAY_URL, url);
+        check_delay.putExtra(AppConfigs.EXTRA_DELAY_RECEIVER, new ResultReceiver(null) {
             @Override
-            public void onReceive(Context arg0, Intent arg1) {
-                String delayString = arg1.getExtras().getString("DELAY");
-                delay[0] = Long.parseLong(delayString);
-                context.unregisterReceiver(this);
+            protected void onReceiveResult(int resultCode, Bundle resultData) {
+                delay[0] = resultCode;
                 latch.countDown();
             }
-        };
-
-        IntentFilter delayIntentFilter = new IntentFilter("CONNECTED_V2RAY_SERVER_DELAY");
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.registerReceiver(receiver, delayIntentFilter, Context.RECEIVER_EXPORTED);
-        }else{
-            context.registerReceiver(receiver, delayIntentFilter);
-        }
-
+        });
+        context.startService(check_delay);
         try {
-            boolean received = latch.await(3000, TimeUnit.MILLISECONDS);
-            if (!received) {
-                return -1;
-            }
+            if (!latch.await(20, TimeUnit.SECONDS)) return -1;
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            Thread.currentThread().interrupt();
+            return -1;
         }
         return delay[0];
     }

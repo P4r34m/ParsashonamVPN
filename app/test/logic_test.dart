@@ -109,6 +109,9 @@ void main() {
       expect(S.en.quotaExpiresIn(const Duration(minutes: 2)), 'Expires in 2 minutes');
       expect(S.en.quotaExpiresIn(const Duration(milliseconds: 600)), 'Expires in 1 second');
       expect(S.en.quotaExpiresIn(Duration.zero), 'Expired');
+      expect(S.fa.quotaExpiresIn(const Duration(days: 2, hours: 23)), '۲ روز و ۲۳ ساعت تا پایان');
+      expect(S.fa.quotaExpiresIn(const Duration(hours: 5, minutes: 12)), '۵ ساعت و ۱۲ دقیقه تا پایان');
+      expect(S.en.quotaExpiresIn(const Duration(hours: 1, minutes: 1)), 'Expires in 1 hour and 1 minute');
       expect(S.fa.quotaExpiresIn(const Duration(days: 3)), '۳ روز تا پایان');
     });
   });

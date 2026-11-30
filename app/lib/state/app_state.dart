@@ -147,6 +147,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int? connectedPing;
   bool connectedPinging = false;
 
+  int _pingSession = 0;
+  VpnServerConfig? _connectedServer;
   bool _wasConnected = false;
 
   /// قطع را خودِ کاربر (دکمه/تایل) خواسته؛ پس «قطع شد» نباید اعلام شود.
@@ -164,6 +166,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final nowConnected = isConnected;
     if (nowConnected && !_wasConnected) {
       // یک بار پس از اتصال (مثل V2rayNG)؛ بعد از آن فقط با دکمه‌ی کاربر
+      _connectedServer = selected;
       unawaited(_checkTunnel());
     } else if (!nowConnected && _wasConnected) {
       _stopConnectedPing();
@@ -193,21 +196,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// V2rayNG) — که هم پینگِ سرورِ متصل است، هم اثباتِ اینکه داده واقعاً رد می‌شود.
   /// پلاگین «متصل» را درست بعد از بالا آمدنِ هسته اعلام می‌کند، پس چند بار تلاش می‌شود.
   Future<void> _checkTunnel() async {
+    final session = _pingSession;
+    final server = _connectedServer;
     connectedPinging = true;
     notifyListeners();
     var ms = -1;
-    for (var i = 0; i < 3 && isConnected; i++) {
+    for (var i = 0; i < 3 && session == _pingSession && isConnected; i++) {
       ms = await vpn.connectedDelay();
       if (ms >= 0) break;
       await Future<void>.delayed(const Duration(seconds: 2));
     }
+    if (session != _pingSession || !isConnected) return;
     connectedPinging = false;
-    if (!isConnected) return;
     connectedPing = ms;
     tunnelWarning = ms >= 0 ? null : const AppFailure(FailureKind.vpnNoTraffic);
     // وصل شد ولی داده رد نشد: این سرور در عمل کار نمی‌کند، هر چقدر هم پینگش خوب باشد
-    final s = selected;
-    if (s != null) _realByUri[s.uri] = (ms: ms, at: DateTime.now());
+    if (server != null) _realByUri[server.uri] = (ms: ms, at: DateTime.now());
     notifyListeners();
   }
 
@@ -249,6 +253,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _stopConnectedPing() {
+    _pingSession++;
+    _connectedServer = null;
     connectedPing = null;
     connectedPinging = false;
   }
@@ -259,6 +265,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// یک بار پس از اتصال خودکار ([_checkTunnel])؛ بعد از آن فقط با دکمه‌ی کاربر.
   Future<void> refreshConnectedPing() async {
     if (!isConnected || connectedPinging) return;
+    final session = _pingSession;
+    final server = _connectedServer;
     connectedPinging = true;
     notifyListeners();
 
@@ -267,11 +275,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
     final ms = await vpn.connectedDelay();
 
+    if (session != _pingSession || !isConnected) return;
     connectedPinging = false;
-    if (!isConnected) return;
     connectedPing = ms;
-    final s = selected;
-    if (s != null) _realByUri[s.uri] = (ms: ms, at: DateTime.now());
+    if (server != null) _realByUri[server.uri] = (ms: ms, at: DateTime.now());
     notifyListeners();
   }
 
@@ -749,14 +756,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   // ------------------------------------------------------- پینگ (مثل V2rayNG)
   //
-  // عددی که کاربر می‌بیند فقط «تأخیرِ واقعی» است — همان Real delay در V2rayNG: یک
-  // درخواستِ HTTP به generate_204 از خودِ پروتکلِ کانفیگ. پینگِ TCP فقط دست‌دهی را
-  // می‌سنجد و روی همراه اول جعبه‌ی DPI خودش به SYN جواب می‌دهد (مثلاً ۲۳ms برای سروری
-  // که هرگز وصل نمی‌شود)؛ پس دیگر نمایش داده نمی‌شود و فقط برای کنار گذاشتنِ سرورهایی
-  // که اصلاً در دسترس نیستند به کار می‌رود.
-  //
-  // مثل V2rayNG دوره‌ای هم نیست (هر تست یک نمونه‌ی هسته و کمی ترافیکِ واقعی است):
-  // هنگامِ باز شدن، تغییرِ فهرست، دکمه‌ی تازه‌سازی، و بازگشت به اپ اگر نتیجه کهنه باشد.
+  // زمان برقراری TCP و زمان درخواست HTTP داخل تونل جداگانه ثبت می‌شوند.
 
   final Map<String, ({int ms, DateTime at})> _realByUri = {};
   static const _realStale = Duration(minutes: 5);
@@ -770,9 +770,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (r != null) return r.ms;
     // کانفیگِ شخصیِ on_hold تستِ واقعی نمی‌شود؛ فقط پینگِ ساده (خاکستری)
     if (!_mayRealTest(s)) return pingByUri[s.uri];
-    // TCP شکست خورد = قطعاً در دسترس نیست؛ لازم نیست منتظرِ تستِ واقعی بماند
-    return pingByUri.containsKey(s.uri) && _tcpDead(s) ? -1 : null;
+    return null;
   }
+
+  int? tcpPingOf(VpnServerConfig s) => _skipTcpCheck(s) ? null : pingByUri[s.uri];
 
   /// عدد از تستِ واقعی است؟ فقط برای کانفیگِ شخصیِ on_hold که پینگِ ساده دارد false.
   bool isVerified(VpnServerConfig s) => _realByUri.containsKey(s.uri) || _mayRealTest(s);
@@ -796,9 +797,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         s.uri.toLowerCase().contains('alpn=h3');
   }
 
-  /// TCP به خودِ سرور باز نشد → «وصل نمی‌شود» بدون تستِ واقعی (مثل V2rayNG).
-  bool _tcpDead(VpnServerConfig s) => !_skipTcpCheck(s) && (pingByUri[s.uri] ?? -1) < 0;
-
   /// آیا در آخرین دور هیچ سروری وصل نشد؟ (راهنمای درون‌خطی فهرست سرورها)
   bool get allServersSilent =>
       servers.isNotEmpty && !pinging && servers.every((s) => (pingOf(s) ?? 0) < 0);
@@ -818,11 +816,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final list = List<VpnServerConfig>.from(servers);
-      await pingService.pingAll(list, onEach: (r) => pingByUri[r.server.uri] = r.ms);
-      final now = DateTime.now();
-      for (final s in list) {
-        if (_tcpDead(s) && _mayRealTest(s)) _realByUri[s.uri] = (ms: -1, at: now);
-      }
+      await pingService.pingAll(
+        list.where((s) => !_skipTcpCheck(s)).toList(),
+        onEach: (r) => pingByUri[r.server.uri] = r.ms,
+      );
       notifyListeners();
 
       // هسته (فایل‌های geo) بعد از انیمیشنِ اول آماده می‌شود؛ تا آن موقع صبر کن
@@ -831,7 +828,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (!_vpnReady.isCompleted) return;
       }
       _realRoundAt = DateTime.now();
-      await _testNow(list.where((s) => !_tcpDead(s) && _mayRealTest(s)).toList());
+      await _testNow(list.where(_mayRealTest).toList());
     } finally {
       pinging = false;
       if (mode == ConnectMode.auto && _tunnelIdle && !busy) {
@@ -849,6 +846,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       keepGoing: () => _tunnelIdle,
       onEach: (s, ms) {
         // عمداً مانده: تنها راهِ دیدنِ نتیجه‌ی تستِ واقعی روی گوشی
+        if (PingService.untested(ms)) return;
         debugPrint('[real] ${s.name}: ${ms < 0 ? 'FAIL' : '$ms ms'} (tcp ${pingByUri[s.uri]})');
         _realByUri[s.uri] = (ms: ms, at: DateTime.now());
         notifyListeners();

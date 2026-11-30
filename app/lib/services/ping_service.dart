@@ -25,8 +25,8 @@ class PingResult {
 /// DNS هم داخل عدد نهایی هست — همان چیزی که کاربر در عمل تجربه می‌کند.
 class TcpPinger {
   const TcpPinger({
-    this.attempts = 2,
-    this.timeout = const Duration(milliseconds: 1500),
+    this.attempts = 1,
+    this.timeout = const Duration(milliseconds: 1000),
   });
 
   /// تعداد تلاش؛ کمینه‌ی نتایج گزارش می‌شود تا یک SYN گم‌شده عدد را خراب نکند.

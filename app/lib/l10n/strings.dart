@@ -404,7 +404,7 @@ class S {
     quotaInactiveTitle: 'اشتراک فعال نیست',
     badgePublic: 'عمومی',
     badgePersonal: 'شخصی',
-    pingUnverified: 'فقط پینگ ساده؛ هنوز اتصالِ واقعی تست نشده',
+    pingUnverified: 'زمان برقراری اتصال TCP به سرور',
     pingNoConnect: 'اتصالِ واقعی برقرار نشد',
     watchAdForData: (amount) => 'دیدن تبلیغ و گرفتن $amount',
     adsLeftToday: (n) => '${_faDigits(n)} بار دیگر امروز',
@@ -541,7 +541,7 @@ class S {
     quotaInactiveTitle: 'Subscription inactive',
     badgePublic: 'Public',
     badgePersonal: 'Personal',
-    pingUnverified: 'Simple ping only — a real connection has not been tested yet',
+    pingUnverified: 'Time to open a TCP connection to the server',
     pingNoConnect: "A real connection couldn't be made",
     watchAdForData: (amount) => 'Watch an ad for $amount',
     adsLeftToday: (n) => n == 1 ? '1 left today' : '$n left today',
@@ -554,21 +554,33 @@ class S {
   );
 }
 
-/// حجم برای نمایش به کاربر: «۵٫۲ گیگ» / «5.2 GB». یک رقم اعشار بس است؛ بیشتر
-/// فقط شلوغ می‌کند.
 String _formatExpiry(Duration remaining, {required bool fa}) {
   if (remaining <= Duration.zero) return fa ? 'زمان اشتراک تمام شد' : 'Expired';
-  final (amount, unitFa, unitEn) = switch (remaining) {
-    final d when d.inDays > 0 => (d.inDays, 'روز', 'day'),
-    final d when d.inHours > 0 => (d.inHours, 'ساعت', 'hour'),
-    final d when d.inMinutes > 0 => (d.inMinutes, 'دقیقه', 'minute'),
-    final d => ((d.inMilliseconds / 1000).ceil(), 'ثانیه', 'second'),
-  };
-  return fa
-      ? '${_faDigits(amount)} $unitFa تا پایان'
-      : 'Expires in $amount $unitEn${amount == 1 ? '' : 's'}';
+
+  String unit(int n, String persian, String english) =>
+      fa ? '${_faDigits(n)} $persian' : '$n $english${n == 1 ? '' : 's'}';
+
+  final parts = <String>[];
+  if (remaining.inDays > 0) {
+    parts.add(unit(remaining.inDays, 'روز', 'day'));
+    final hours = remaining.inHours % 24;
+    if (hours > 0) parts.add(unit(hours, 'ساعت', 'hour'));
+  } else if (remaining.inHours > 0) {
+    parts.add(unit(remaining.inHours, 'ساعت', 'hour'));
+    final minutes = remaining.inMinutes % 60;
+    if (minutes > 0) parts.add(unit(minutes, 'دقیقه', 'minute'));
+  } else if (remaining.inMinutes > 0) {
+    parts.add(unit(remaining.inMinutes, 'دقیقه', 'minute'));
+  } else {
+    final seconds = (remaining.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+    parts.add(unit(seconds, 'ثانیه', 'second'));
+  }
+  final time = parts.join(fa ? ' و ' : ' and ');
+  return fa ? '$time تا پایان' : 'Expires in $time';
 }
 
+/// حجم برای نمایش به کاربر: «۵٫۲ گیگ» / «5.2 GB». یک رقم اعشار بس است؛ بیشتر
+/// فقط شلوغ می‌کند.
 String _fmtBytes(int b, {required bool fa}) {
   const mb = 1024 * 1024;
   const gb = mb * 1024;

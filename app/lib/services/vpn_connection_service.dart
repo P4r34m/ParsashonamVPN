@@ -202,12 +202,10 @@ class VpnConnectionService {
     try {
       await init();
       final parser = FlutterV2ray.parseFromURL(server.uri);
-      // خودِ هسته سقفِ ۱۲ ثانیه دارد (TLS ۶ ثانیه)؛ این فقط محافظ است. قبلاً ۱۰ ثانیه بود
-      // و تستِ سالمِ کند را زودتر از هسته «شکست» می‌خواند، در حالی که رشته‌ی نیتیوش
-      // همچنان مشغول می‌ماند و بقیه‌ی سرورها پشتش صف می‌کشیدند.
+      // Allow both 12-second HTTP samples to finish inside the core.
       return await _v2ray
           .getServerDelay(config: parser.getFullConfiguration())
-          .timeout(const Duration(seconds: 20), onTimeout: () => -1);
+          .timeout(const Duration(seconds: 30), onTimeout: () => -1);
     } catch (_) {
       return -1;
     }
@@ -216,7 +214,7 @@ class VpnConnectionService {
   /// پینگ TCP محافظت‌شده (خارج از تونل) — عددش حتی هنگام اتصال هم واقعی است.
   Future<int> tcpPing(String host, int port) async {
     try {
-      return await _v2ray.tcpPing(host: host, port: port);
+      return await _v2ray.tcpPing(host: host, port: port, attempts: 1, timeoutMs: 1000);
     } catch (_) {
       return -1;
     }

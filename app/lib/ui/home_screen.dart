@@ -234,7 +234,7 @@ class HomeScreen extends StatelessWidget {
       value = Directionality(
         textDirection: TextDirection.ltr,
         child: Text(
-          '$ms ms',
+          'HTTP $ms ms',
           style: small?.copyWith(
             color: PingBadge.colorFor(ms),
             fontWeight: FontWeight.bold,
@@ -298,7 +298,7 @@ class HomeScreen extends StatelessWidget {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (s != null) PingBadge(ping: app.pingOf(s), verified: app.isVerified(s)),
+              if (s != null) PingBadge(ping: app.pingOf(s), tcp: app.tcpPingOf(s), verified: app.isVerified(s)),
               const SizedBox(width: 8),
               const Icon(Icons.chevron_left),
             ],

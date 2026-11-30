@@ -14,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.CountDownTimer;
+import android.os.ResultReceiver;
 import android.util.Log;
 
 import androidx.annotation.RequiresApi;
@@ -321,12 +322,19 @@ public final class V2rayCoreManager {
         return false;
     }
 
-    public Long getConnectedV2rayServerDelay() {
-        try {
-            return v2RayPoint.measureDelay(AppConfigs.DELAY_URL);
-        } catch (Exception e) {
-            return -1L;
-        }
+    public void replyToDelayRequest(Intent request) {
+        ResultReceiver receiver = request.getParcelableExtra(AppConfigs.EXTRA_DELAY_RECEIVER);
+        if (receiver == null) return;
+        String url = request.getStringExtra(AppConfigs.EXTRA_DELAY_URL);
+        new Thread(() -> {
+            int delay = -1;
+            try {
+                delay = (int) v2RayPoint.measureDelay(url);
+            } catch (Exception e) {
+                Log.d("V2rayCoreManager", "Connected delay test failed", e);
+            }
+            receiver.send(delay, null);
+        }, "V2rayConnectedDelay").start();
     }
 
     public Long getV2rayServerDelay(final String config, final String url) {

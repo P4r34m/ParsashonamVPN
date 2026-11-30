@@ -4,6 +4,8 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.Build;
+import android.os.SystemClock;
 
 import com.github.blueboytm.flutter_v2ray.v2ray.services.V2rayVPNService;
 
@@ -65,6 +67,14 @@ public final class TcpPinger {
             if (cm == null) {
                 return null;
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network active = cm.getActiveNetwork();
+                NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+                if (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                        && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    return active;
+                }
+            }
             for (final Network n : cm.getAllNetworks()) {
                 final NetworkCapabilities caps = cm.getNetworkCapabilities(n);
                 if (caps == null) {
@@ -93,7 +103,7 @@ public final class TcpPinger {
         Socket socket = null;
         // زمان‌سنجی پیش از resolve شروع می‌شود تا زمان DNS هم در عدد دیده شود
         // — همان کاری که V2rayNG می‌کند و همان چیزی که کاربر تجربه می‌کند.
-        final long start = System.currentTimeMillis();
+        final long start = SystemClock.elapsedRealtime();
         try {
             final InetSocketAddress target;
             if (network != null) {
@@ -113,7 +123,7 @@ public final class TcpPinger {
             }
 
             socket.connect(target, timeoutMs);
-            return System.currentTimeMillis() - start;
+            return SystemClock.elapsedRealtime() - start;
         } catch (Exception e) {
             return -1;
         } finally {
