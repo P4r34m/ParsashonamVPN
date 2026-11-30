@@ -15,40 +15,19 @@ String flagEmoji(String? code) {
 /// نشانگر پینگ با رنگ کیفیت — مشترک بین لیست سرورها و کارت صفحه‌ی اصلی.
 /// null = در حال اندازه‌گیری، منفی = بی‌پاسخ، صفر یا بیشتر = میلی‌ثانیه.
 class PingBadge extends StatelessWidget {
-  const PingBadge({super.key, required this.ping, this.tcp, this.verified = true});
+  const PingBadge({super.key, required this.ping});
 
   final int? ping;
-  final int? tcp;
-  final bool verified;
-
-  static Color colorFor(int ms) => const Color(0xFF009966);
 
   @override
   Widget build(BuildContext context) {
-    final labels = S.of(context);
-    Widget metric(String name, int? ms, {required bool isHttp}) {
-      final ok = ms != null && ms >= 0;
-      final value = ms == null ? '—' : (ok ? '$ms ms' : '×');
-      return Text(
-        '$name $value',
-        textDirection: TextDirection.ltr,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: isHttp ? FontWeight.bold : FontWeight.normal,
-          color: ok && isHttp ? colorFor(ms) : Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (tcp != null)
-          Tooltip(message: labels.pingUnverified, child: metric('TCP', tcp, isHttp: false)),
-        if (verified) metric('HTTP', ping, isHttp: true),
-        if (!verified && tcp == null) const Text('—'),
-      ],
+    final ms = ping;
+    if (ms == null) return const Text('—');
+    if (ms < 0) return Text(S.of(context).noResponse);
+    return Text(
+      '$ms ms',
+      textDirection: TextDirection.ltr,
+      style: const TextStyle(color: Color(0xFF009966), fontWeight: FontWeight.bold),
     );
   }
 }
@@ -60,17 +39,13 @@ class ServerTile extends StatelessWidget {
     required this.ping,
     required this.selected,
     required this.onTap,
-    this.verified = true,
-    this.tcp,
     this.badge,
   });
 
   final VpnServerConfig server;
   final int? ping; // null=در حال تست، -1=ناموفق، >=0 ms
-  final int? tcp;
   final bool selected;
   final VoidCallback onTap;
-  final bool verified;
 
   /// «عمومی»/«شخصی» — فقط وقتی فهرست هر دو نوع را دارد (وگرنه نویز است).
   final String? badge;
@@ -95,7 +70,7 @@ class ServerTile extends StatelessWidget {
           ],
         ),
         subtitle: Text(server.protocol.toUpperCase()),
-        trailing: PingBadge(ping: ping, tcp: tcp, verified: verified),
+        trailing: PingBadge(ping: ping),
         selected: selected,
         selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
       ),

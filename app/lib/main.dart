@@ -90,7 +90,7 @@ Future<void> main() async {
     configClient: client,
     settingsService: SettingsService(dio),
     vpn: vpn,
-    pingService: PingService(vpn),
+    pingService: PingService(vpn.delay),
     ads: AdsService(),
     appVersion: appVersion,
   )..bootstrap();

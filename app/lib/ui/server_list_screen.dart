@@ -103,8 +103,6 @@ class _ServerListScreenState extends State<ServerListScreen> {
                   return ServerTile(
                     server: s,
                     ping: app.pingOf(s),
-                    tcp: app.tcpPingOf(s),
-                    verified: app.isVerified(s),
                     badge: badge == null ? null : (badge == 'public' ? S.of(context).badgePublic : S.of(context).badgePersonal),
                     selected: app.selected?.uri == s.uri,
                     onTap: () {

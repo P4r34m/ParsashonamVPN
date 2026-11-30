@@ -112,7 +112,6 @@ class S {
     required this.quotaInactiveTitle,
     required this.badgePublic,
     required this.badgePersonal,
-    required this.pingUnverified,
     required this.pingNoConnect,
     required this.watchAdForData,
     required this.adsLeftToday,
@@ -255,7 +254,6 @@ class S {
   // ---- برچسبِ سرور و پینگ
   final String badgePublic;
   final String badgePersonal;
-  final String pingUnverified;
   final String pingNoConnect;
   final String Function(String amount) watchAdForData;
   final String Function(int n) adsLeftToday;
@@ -404,7 +402,6 @@ class S {
     quotaInactiveTitle: 'اشتراک فعال نیست',
     badgePublic: 'عمومی',
     badgePersonal: 'شخصی',
-    pingUnverified: 'زمان برقراری اتصال TCP به سرور',
     pingNoConnect: 'اتصالِ واقعی برقرار نشد',
     watchAdForData: (amount) => 'دیدن تبلیغ و گرفتن $amount',
     adsLeftToday: (n) => '${_faDigits(n)} بار دیگر امروز',
@@ -541,7 +538,6 @@ class S {
     quotaInactiveTitle: 'Subscription inactive',
     badgePublic: 'Public',
     badgePersonal: 'Personal',
-    pingUnverified: 'Time to open a TCP connection to the server',
     pingNoConnect: "A real connection couldn't be made",
     watchAdForData: (amount) => 'Watch an ad for $amount',
     adsLeftToday: (n) => n == 1 ? '1 left today' : '$n left today',

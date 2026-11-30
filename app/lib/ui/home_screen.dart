@@ -226,21 +226,8 @@ class HomeScreen extends StatelessWidget {
         width: 14, height: 14,
         child: CircularProgressIndicator(strokeWidth: 2),
       );
-    } else if (ms == null) {
-      value = Text('—', style: small);
-    } else if (ms < 0) {
-      value = Text(s.noResponse, style: small?.copyWith(color: Colors.redAccent));
     } else {
-      value = Directionality(
-        textDirection: TextDirection.ltr,
-        child: Text(
-          'HTTP $ms ms',
-          style: small?.copyWith(
-            color: PingBadge.colorFor(ms),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      );
+      value = PingBadge(ping: ms);
     }
 
     return Row(
@@ -298,7 +285,7 @@ class HomeScreen extends StatelessWidget {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (s != null) PingBadge(ping: app.pingOf(s), tcp: app.tcpPingOf(s), verified: app.isVerified(s)),
+              if (s != null && !app.isConnected) PingBadge(ping: app.pingOf(s)),
               const SizedBox(width: 8),
               const Icon(Icons.chevron_left),
             ],

@@ -50,7 +50,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // ---- state ----
   ConnectMode mode = ConnectMode.auto;
   List<VpnServerConfig> servers = [];
-  final Map<String, int> pingByUri = {}; // uri → ms (-1 ناموفق)
   VpnServerConfig? selected;
   RemoteSettings settings = RemoteSettings.defaults();
 
@@ -755,8 +754,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   // ------------------------------------------------------- پینگ (مثل V2rayNG)
-  //
-  // زمان برقراری TCP و زمان درخواست HTTP داخل تونل جداگانه ثبت می‌شوند.
 
   final Map<String, ({int ms, DateTime at})> _realByUri = {};
   static const _realStale = Duration(minutes: 5);
@@ -765,18 +762,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void _markDead(VpnServerConfig s) => _realByUri[s.uri] = (ms: -1, at: DateTime.now());
 
   /// null = هنوز تست نشده (در حال تست)، -1 = وصل نمی‌شود، وگرنه میلی‌ثانیه.
-  int? pingOf(VpnServerConfig s) {
-    final r = _realByUri[s.uri];
-    if (r != null) return r.ms;
-    // کانفیگِ شخصیِ on_hold تستِ واقعی نمی‌شود؛ فقط پینگِ ساده (خاکستری)
-    if (!_mayRealTest(s)) return pingByUri[s.uri];
-    return null;
-  }
-
-  int? tcpPingOf(VpnServerConfig s) => _skipTcpCheck(s) ? null : pingByUri[s.uri];
-
-  /// عدد از تستِ واقعی است؟ فقط برای کانفیگِ شخصیِ on_hold که پینگِ ساده دارد false.
-  bool isVerified(VpnServerConfig s) => _realByUri.containsKey(s.uri) || _mayRealTest(s);
+  int? pingOf(VpnServerConfig s) => _realByUri[s.uri]?.ms;
 
   /// «public» / «personal» فقط وقتی فهرست هر دو نوع را دارد؛ وگرنه null.
   String? badgeFor(VpnServerConfig s) {
@@ -790,13 +776,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get _tunnelIdle => !isConnected && !isConnecting;
 
-  /// پروتکل‌های روی UDP: پیش‌بررسیِ TCP برایشان همیشه شکست می‌خورد (V2rayNG هم رد می‌کند).
-  static bool _skipTcpCheck(VpnServerConfig s) {
-    final p = s.protocol.toLowerCase();
-    return p == 'hysteria' || p == 'hysteria2' || p == 'hy2' || p == 'tuic' || p == 'wireguard' ||
-        s.uri.toLowerCase().contains('alpn=h3');
-  }
-
   /// آیا در آخرین دور هیچ سروری وصل نشد؟ (راهنمای درون‌خطی فهرست سرورها)
   bool get allServersSilent =>
       servers.isNotEmpty && !pinging && servers.every((s) => (pingOf(s) ?? 0) < 0);
@@ -808,20 +787,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// تستِ همه‌ی سرورها: TCP (پیش‌غربال، موازی و سریع) و بعد تستِ واقعی.
+  Future<void>? _pingRound;
+
+  /// تست تأخیر واقعی از داخل کانفیگ هر سرور.
   /// فقط وقتی تونلی نیست: از داخلِ تونل عددها بی‌معنا بودند.
-  Future<void> pingAll() async {
-    if (servers.isEmpty || pinging || !_tunnelIdle) return;
+  Future<void> pingAll() =>
+      _pingRound ??= _measureServers().whenComplete(() => _pingRound = null);
+
+  Future<void> _measureServers() async {
+    if (servers.isEmpty || !_tunnelIdle) return;
     pinging = true;
     notifyListeners();
     try {
       final list = List<VpnServerConfig>.from(servers);
-      await pingService.pingAll(
-        list.where((s) => !_skipTcpCheck(s)).toList(),
-        onEach: (r) => pingByUri[r.server.uri] = r.ms,
-      );
-      notifyListeners();
-
       // هسته (فایل‌های geo) بعد از انیمیشنِ اول آماده می‌شود؛ تا آن موقع صبر کن
       if (!_vpnReady.isCompleted) {
         await _vpnReady.future.timeout(const Duration(seconds: 30), onTimeout: () {});
@@ -844,27 +822,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       list,
       // وسطِ تست وصل شد: بقیه از داخلِ تونل می‌رفتند و عددشان بی‌معنا بود
       keepGoing: () => _tunnelIdle,
+      shouldTest: _mayRealTest,
       onEach: (s, ms) {
         // عمداً مانده: تنها راهِ دیدنِ نتیجه‌ی تستِ واقعی روی گوشی
         if (PingService.untested(ms)) return;
-        debugPrint('[real] ${s.name}: ${ms < 0 ? 'FAIL' : '$ms ms'} (tcp ${pingByUri[s.uri]})');
+        debugPrint('[real] ${s.name}: ${ms < 0 ? 'FAIL' : '$ms ms'}');
         _realByUri[s.uri] = (ms: ms, at: DateTime.now());
         notifyListeners();
       },
     );
   }
 
-  /// سریع‌ترین سرورِ *کارکرده* بر اساسِ تستِ واقعی. اگر هنوز هیچ نتیجه‌ی واقعی‌ای
-  /// نیست (هسته آماده نشده)، سریع‌ترین TCP — ولی هرگز سروری که تستِ واقعی‌اش شکست خورده.
   VpnServerConfig? _fastestServer({bool publicOnly = false}) {
-    final pool = publicOnly ? servers.where((s) => s.isPublic).toList() : servers;
-    final ok = pool.where((s) => (_realByUri[s.uri]?.ms ?? -1) >= 0).toList()
-      ..sort((a, b) => _realByUri[a.uri]!.ms.compareTo(_realByUri[b.uri]!.ms));
-    if (ok.isNotEmpty) return ok.first;
-
-    final tcp = pool.where((s) => (pingByUri[s.uri] ?? -1) >= 0 && _realByUri[s.uri]?.ms != -1).toList()
-      ..sort((a, b) => pingByUri[a.uri]!.compareTo(pingByUri[b.uri]!));
-    return tcp.isEmpty ? null : tcp.first;
+    final pool = publicOnly ? servers.where((s) => s.isPublic) : servers;
+    return PingService.fastest([
+      for (final server in pool)
+        if (pingOf(server) case final int ms) PingResult(server, ms),
+    ]);
   }
 
   /// کانفیگِ شخصی بسته است؟ (حجم تمام/اشتراک غیرفعال) — آن‌وقت فقط عمومی‌ها مجازند.
@@ -943,16 +917,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       target = selected;
       if (mode == ConnectMode.auto) {
         target = _fastestServer(publicOnly: publicOnly);
-        // سرورِ انتخابی هنوز تستِ واقعی نشده: چند نامزدِ اولِ TCP را همین حالا بسنج تا
-        // به سروری که فقط پینگش خوب است (و وصل نمی‌شود) وصل نشویم
-        if (target != null && _realByUri[target.uri] == null && _mayRealTest(target) && _vpnReady.isCompleted) {
-          final top = (publicOnly ? servers.where((s) => s.isPublic) : servers)
-              .where((s) => (pingByUri[s.uri] ?? -1) >= 0 && _realByUri[s.uri] == null && _mayRealTest(s))
-              .toList()
-            ..sort((a, b) => pingByUri[a.uri]!.compareTo(pingByUri[b.uri]!));
-          await _testNow(top.take(3).toList());
-          target = _fastestServer(publicOnly: publicOnly) ?? target;
-        }
         if (target == null) {
           await pingAll();
           target = _fastestServer(publicOnly: publicOnly) ??

@@ -261,48 +261,29 @@ void main() {
         );
 
     test('هر نتیجه به‌محض آماده شدن گزارش می‌شود (پینگ زنده)', () async {
-      final latencies = {'a.example.com': 120, 'b.example.com': 30};
-      final svc = PingService(
-        null,
-        probe: (host, port) async => latencies[host] ?? -1,
-      );
-
-      final streamed = <String>[];
-      final out = await svc.pingAll(
+      final latencies = {'A': 120, 'B': 30};
+      final svc = PingService((server) async => latencies[server.name]!);
+      final streamed = <String, int>{};
+      final complete = await svc.realDelayAll(
         [srv('A', 'a.example.com', 443), srv('B', 'b.example.com', 443)],
-        onEach: (r) => streamed.add('${r.server.name}=${r.ms}'),
+        onEach: (server, ms) => streamed[server.name] = ms,
       );
-
-      expect(streamed.length, 2); // هر دو جداگانه گزارش شدند
-      expect(out.first.server.name, 'B'); // سریع‌ترین اول
-      expect(out.first.ms, 30);
+      expect(complete, isTrue);
+      expect(streamed, latencies);
     });
 
-    test('سروری که مقصدش از لینک درنمی‌آید، بدون تماس شبکه -1 می‌گیرد', () async {
-      var probeCalls = 0;
-      final svc = PingService(
-        null,
-        probe: (host, port) async {
-          probeCalls++;
-          return 10;
-        },
+    test('an ineligible profile is never probed', () async {
+      final svc = PingService((_) => fail('unexpected real delay probe'));
+      await svc.realDelayAll(
+        [srv('on hold', 'a.example.com', 443)],
+        shouldTest: (_) => false,
+        onEach: (server, ms) => fail('unexpected delay result'),
       );
-
-      final broken = VpnServerConfig(
-        name: 'X',
-        country: null,
-        protocol: 'vless',
-        premium: false,
-        uri: 'vless://example', // بدون host:port
-      );
-
-      expect(await svc.measure(broken), -1);
-      expect(probeCalls, 0);
     });
 
     test('لیست خالی امن است', () async {
-      final svc = PingService(null, probe: (h, p) async => 1);
-      expect(await svc.pingAll([]), isEmpty);
+      final svc = PingService((_) => fail('unexpected real delay probe'));
+      expect(await svc.realDelayAll([], onEach: (server, ms) => fail('unexpected result')), isTrue);
     });
   });
   group('AppFailure.from — هرگز متن فنی به کاربر نرسد', () {

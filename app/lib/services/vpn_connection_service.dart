@@ -197,7 +197,7 @@ class VpnConnectionService {
 
   /// تأخیر واقعی سرور بر حسب میلی‌ثانیه؛ -1 یعنی ناموفق.
   /// این تست از داخل هسته‌ی v2ray یک درخواست HTTP می‌زند، پس کند است و به
-  /// اینترنتِ قابل‌دسترس نیاز دارد؛ برای مقایسه‌ی سریع سرورها [tcpPing] را ببین.
+  /// اینترنتِ قابل‌دسترس نیاز دارد؛
   Future<int> delay(VpnServerConfig server) async {
     try {
       await init();
@@ -206,15 +206,6 @@ class VpnConnectionService {
       return await _v2ray
           .getServerDelay(config: parser.getFullConfiguration())
           .timeout(const Duration(seconds: 30), onTimeout: () => -1);
-    } catch (_) {
-      return -1;
-    }
-  }
-
-  /// پینگ TCP محافظت‌شده (خارج از تونل) — عددش حتی هنگام اتصال هم واقعی است.
-  Future<int> tcpPing(String host, int port) async {
-    try {
-      return await _v2ray.tcpPing(host: host, port: port, attempts: 1, timeoutMs: 1000);
     } catch (_) {
       return -1;
     }
