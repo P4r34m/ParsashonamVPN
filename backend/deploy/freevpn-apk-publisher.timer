@@ -1,0 +1,10 @@
+[Unit]
+Description=Process pending FreeVPN release requests
+
+[Timer]
+OnBootSec=15s
+OnUnitInactiveSec=30s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

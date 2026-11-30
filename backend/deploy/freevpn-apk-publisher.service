@@ -1,0 +1,10 @@
+[Unit]
+Description=Publish a requested FreeVPN Android release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/www/freevpn
+ExecStart=/var/www/freevpn/backend/deploy/publish-requested-apk
+TimeoutStartSec=5min

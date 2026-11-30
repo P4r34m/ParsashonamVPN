@@ -6,6 +6,19 @@
 
 پس از به‌روزرسانی بک‌اند، `php artisan migrate --force` را اجرا کنید. وقتی FreeV2RayBot برای نخستین بار گروه گزارش و تاپیک برنامه را ثبت می‌کند، ارسال هشدار فعال می‌شود. بعد از آن ادمین می‌تواند آن را در تنظیمات اپ خاموش کند. ربات اعلان‌ها را از صف همین برنامه دریافت می‌کند و پس از ارسال به تلگرام رسید می‌دهد. دکمهٔ آزمایش، پیام را در همان صف می‌گذارد. در زمان قطعی، تا ۱۰۰۰ پیام آخر نگه داشته می‌شود. اگر ارسال انجام شود و رسید به بک‌اند نرسد، تحویل مجدد ممکن است.
 
+## انتشار به‌روزرسانی اندروید از ربات
+
+روی سرور اوبونتو، بعد از به‌روزرسانی مخزن و اجرای migrationها، زمان‌بند انتشار را یک بار فعال کنید. واحد زیر برای مسیر نصب `/var/www/freevpn` و دسترسی گیت کاربر استقرار روی همین سرور تنظیم شده است.
+
+```bash
+cd /var/www/freevpn/backend
+install -m 0644 deploy/freevpn-apk-publisher.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now freevpn-apk-publisher.timer
+```
+
+در چت خصوصی ربات، «پنل مدیریت اپ رایگان» و سپس «انتشار آخرین نسخه» را بزنید. سرور آخرین تگ انتشار به شکل `staging-apk-VERSION-BUILD` را بر اساس شمارهٔ نسخه و بیلد انتخاب می‌کند. تگ باید فایل `ParsashonamVPN-VERSION.apk` و هش SHA256 آن را در عنوان تگ داشته باشد. بعد از تطبیق هش دانلود عمومی، نسخه در تنظیمات اپ اعلام می‌شود. «وضعیت انتشار» نتیجه را نشان می‌دهد. تنظیم اجباری بودن آپدیت از پنل مدیریت خوانده می‌شود.
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Called by the deploy account. Only Git and static APK installation require its privileges.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+artisan() {
+    runuser -u www-data -- /usr/bin/php backend/artisan vpn:publish-update "$@"
+}
+
+if artisan --claim; then
+    :
+else
+    rc=$?
+    [[ $rc == 3 ]] && exit 0
+    exit "$rc"
+fi
+
+temp=''
+cleanup() {
+    [[ -z "$temp" ]] || rm -f -- "$temp"
+}
+trap cleanup EXIT
+trap 'artisan --fetch-failed || true' ERR
+export GIT_TERMINAL_PROMPT=0
+tag=$(git ls-remote --tags --refs origin 'refs/tags/staging-apk-*' |
+    awk '{sub(/^refs\/tags\//,"",$2); print $2}' |
+    grep -Ex 'staging-apk-[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*' |
+    LC_ALL=C sort -V | tail -n 1)
+ref="refs/tags/$tag"
+git fetch --no-tags origin "$ref:$ref"
+release=${tag#staging-apk-}
+version=${release%-*}
+name="ParsashonamVPN-$version.apk"
+subject=$(git for-each-ref --format='%(contents:subject)' "$ref")
+if [[ ! $subject =~ SHA256[[:space:]]+([[:xdigit:]]{64})$ ]]; then
+    artisan --fetch-failed
+    exit 1
+fi
+sha=${BASH_REMATCH[1],,}
+dir=backend/public/downloads
+mkdir -p "$dir"
+if [[ ! -e "$dir/$name" ]]; then
+    temp=$(mktemp "$dir/.publish.XXXXXX")
+    git cat-file blob "$ref:$name" > "$temp"
+    echo "$sha  $temp" | sha256sum -c -
+    chmod 644 "$temp"
+    ln "$temp" "$dir/$name"
+fi
+echo "$sha  $dir/$name" | sha256sum -c -
+trap - ERR
+artisan "$version" "$sha"
