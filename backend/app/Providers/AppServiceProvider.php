@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\AppSetting;
+use App\Services\Cache\SqliteRateLimitStore;
+use Illuminate\Support\Facades\Cache;
 use App\Services\Panel\PanelDriver;
 use App\Services\Panel\PasarGuardDriver;
 use App\Services\Security\Attestation\GooglePlayIntegrityVerifier;
@@ -49,6 +51,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Cache::extend('database_limiter', function ($app, $config) {
+            $db = $app['config']['cache.stores.database'];
+            $store = new SqliteRateLimitStore(
+                $app['db']->connection($db['connection'] ?? null),
+                $db['table'],
+                $db['prefix'] ?? $app['config']['cache.prefix'],
+            );
+
+            return Cache::repository($store, $config);
+        });
+
         // fail-closed: در production نباید با پیکربندی ناامن بالا بیاید.
         if (app()->environment('production')) {
             $insecure = config('vpn.attestation.driver') === 'null'

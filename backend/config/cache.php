@@ -16,6 +16,9 @@ return [
     */
 
     'default' => env('CACHE_STORE', 'database'),
+    'limiter' => env('CACHE_LIMITER',
+        env('CACHE_STORE', 'database') === 'database' && env('DB_CONNECTION', 'sqlite') === 'sqlite'
+            ? 'database_limiter' : null),
 
     /*
     |--------------------------------------------------------------------------
@@ -37,6 +40,10 @@ return [
         'array' => [
             'driver' => 'array',
             'serialize' => false,
+        ],
+
+        'database_limiter' => [
+            'driver' => 'database_limiter',
         ],
 
         'database' => [
