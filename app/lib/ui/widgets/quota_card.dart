@@ -7,8 +7,21 @@ import '../../l10n/strings.dart';
 import '../../models/quota_status.dart';
 import '../../state/app_state.dart';
 
-class QuotaCard extends StatelessWidget {
+class QuotaCard extends StatefulWidget {
   const QuotaCard({super.key});
+
+  @override
+  State<QuotaCard> createState() => _QuotaCardState();
+}
+
+class _QuotaCardState extends State<QuotaCard> {
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,9 +30,30 @@ class QuotaCard extends StatelessWidget {
     final s = S.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final warning = q?.isInactive == true || q?.isExhausted == true;
-    final accent = warning ? scheme.error : scheme.primary;
     final available = q != null && q.enabled && q.available;
+    final remaining = available && !q.isOnHold && !q.isInactive
+        ? q.expiresAt?.difference(DateTime.now()) : null;
+    _timer?.cancel();
+    if (remaining != null && remaining > Duration.zero) {
+      final step = remaining.inDays > 0 ? Duration.millisecondsPerHour
+          : remaining.inMinutes > 0 ? Duration.millisecondsPerMinute
+          : Duration.millisecondsPerSecond;
+      _timer = Timer(Duration(milliseconds: remaining.inMilliseconds % step + 1),
+          () => setState(() {}));
+    }
+    final limit = q?.limitBytes;
+    final left = limit == null ? null : (q!.remainingBytes ?? limit - q.usedBytes).clamp(0, limit);
+    final dataPercent = available && limit != null && limit > 0 ? left! * 100 / limit : null;
+    final lowData = dataPercent != null && dataPercent <= 20;
+    final lowTime = remaining != null && remaining <= const Duration(days: 1);
+    final ended = available && (q.isInactive || q.isExhausted || (remaining != null && remaining <= Duration.zero));
+    final critical = ended || (dataPercent != null && dataPercent <= 5)
+        || (remaining != null && remaining <= const Duration(hours: 6));
+    final warning = critical || lowData || lowTime;
+    final accent = !available ? scheme.onSurfaceVariant
+        : critical ? scheme.error
+        : warning ? const Color(0xFFF5B84B)
+        : const Color(0xFF60D5A7);
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -55,7 +89,7 @@ class QuotaCard extends StatelessWidget {
                             ? Text(s.quotaOnHold)
                             : q.expiresAt == null
                                 ? Text(s.quotaNoExpiry)
-                                : _QuotaCountdown(expiresAt: q.expiresAt!),
+                                : Text(s.quotaExpiresIn(remaining!)),
                   ),
                 ),
               ],
@@ -78,18 +112,23 @@ class QuotaCard extends StatelessWidget {
                     s.quotaLeftLabel,
                     q.isUnlimited
                         ? s.quotaUnlimited
-                        : s.bytes(q.remainingBytes ?? 0)),
+                        : s.bytes(left ?? 0)),
               ],
             ),
             if (!q.isUnlimited) ...[
               const SizedBox(height: 8),
               LinearProgressIndicator(
-                value: (q.usagePercent / 100).clamp(0.0, 1.0),
+                value: dataPercent == null ? 0 : (100 - dataPercent) / 100,
                 minHeight: 5,
                 borderRadius: BorderRadius.circular(4),
                 color: accent,
                 backgroundColor: accent.withValues(alpha: 0.15),
               ),
+            ],
+            if (!ended && (lowData || lowTime)) ...[
+              const SizedBox(height: 8),
+              Text(lowData && lowTime ? s.lowQuotaAndTime : lowData ? s.lowQuota : s.lowTime,
+                  style: theme.textTheme.labelMedium?.copyWith(color: accent)),
             ],
             if (q.isExhausted) ...[
               const SizedBox(height: 8),
@@ -156,41 +195,5 @@ class QuotaCard extends StatelessWidget {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(text)));
     }
-  }
-}
-
-class _QuotaCountdown extends StatefulWidget {
-  const _QuotaCountdown({required this.expiresAt});
-
-  final DateTime expiresAt;
-
-  @override
-  State<_QuotaCountdown> createState() => _QuotaCountdownState();
-}
-
-class _QuotaCountdownState extends State<_QuotaCountdown> {
-  Timer? _timer;
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final remaining = widget.expiresAt.difference(DateTime.now());
-    _timer?.cancel();
-    if (remaining > Duration.zero) {
-      final step = switch (remaining) {
-        final d when d.inDays > 0 => Duration.millisecondsPerHour,
-        final d when d.inMinutes > 0 => Duration.millisecondsPerMinute,
-        _ => Duration.millisecondsPerSecond,
-      };
-      _timer = Timer(
-          Duration(milliseconds: remaining.inMilliseconds % step + 1),
-          () => setState(() {}));
-    }
-    return Text(S.of(context).quotaExpiresIn(remaining));
   }
 }

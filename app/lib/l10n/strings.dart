@@ -29,20 +29,17 @@ class S {
     required this.noServers,
     required this.settingsTitle,
     required this.version,
-    required this.serverCount,
     required this.refetchConfigs,
     required this.configsUpdated,
     required this.addTile,
     required this.addTileSubtitle,
     required this.addTileRequested,
     required this.addTileUnsupported,
-    required this.securityNote,
-    required this.usageNote,
     required this.language,
     required this.diagnostics,
     required this.copyReport,
     required this.reportCopied,
-    required this.directUnavailable,
+    required this.externalVpnHint,
     required this.languageSystem,
     required this.updateAvailable,
     required this.updateRequired,
@@ -106,6 +103,9 @@ class S {
     required this.quotaLeft,
     required this.quotaUnlimited,
     required this.quotaTitle,
+    required this.lowQuota,
+    required this.lowTime,
+    required this.lowQuotaAndTime,
     required this.quotaTotalLabel,
     required this.quotaUsedLabel,
     required this.quotaLeftLabel,
@@ -150,20 +150,17 @@ class S {
   // --- تنظیمات ---
   final String settingsTitle;
   final String version;
-  final String serverCount;
   final String refetchConfigs;
   final String configsUpdated;
   final String addTile;
   final String addTileSubtitle;
   final String addTileRequested;
   final String addTileUnsupported;
-  final String securityNote;
-  final String usageNote;
   final String language;
   final String diagnostics;
   final String copyReport;
   final String reportCopied;
-  final String directUnavailable;
+  final String externalVpnHint;
   final String languageSystem;
 
   // --- گیت‌های بروزرسانی و نگهداری ---
@@ -252,6 +249,9 @@ class S {
   final String Function(String left) quotaLeft;
   final String quotaUnlimited;
   final String quotaTitle;
+  final String lowQuota;
+  final String lowTime;
+  final String lowQuotaAndTime;
   final String quotaTotalLabel;
   final String quotaUsedLabel;
   final String quotaLeftLabel;
@@ -320,21 +320,17 @@ class S {
     noServers: 'سروری موجود نیست',
     settingsTitle: 'تنظیمات و درباره',
     version: 'نسخه',
-    serverCount: 'تعداد سرورها',
     refetchConfigs: 'دریافت مجدد کانفیگ‌ها',
     configsUpdated: 'کانفیگ‌ها به‌روز شد',
     addTile: 'افزودن دکمه به منوی کشویی',
     addTileSubtitle: 'روشن/خاموش کردن VPN بدون باز کردن اپ',
     addTileRequested: 'درخواست افزودن ارسال شد',
     addTileUnsupported: 'در این نسخه‌ی اندروید باید دستی از ویرایش منوی کشویی اضافه کنی',
-    usageNote: 'آمار استفاده شامل نسخهٔ اپ، تعداد دفعات باز کردن و مدت نمایش آن روی صفحه است.',
-    securityNote: 'کانفیگ‌ها به‌صورت رمزنگاری‌شده (double-DH) از سرور دریافت می‌شوند و '
-        'پینگ هر سرور روی همین دستگاه اندازه‌گیری می‌شود.',
     language: 'زبان',
     diagnostics: 'گزارش عیب‌یابی',
     copyReport: 'کپی گزارش',
     reportCopied: 'گزارش کپی شد',
-    directUnavailable: 'فعلاً مسیر مستقیم وای‌فای یا دیتای گوشی در دسترس نیست.',
+    externalVpnHint: 'یک VPN دیگر روشن است. اگر پینگ‌ها درست نمایش داده نشدند، آن را خاموش کن، سپس این برنامه را ببند و دوباره باز کن.',
     languageSystem: 'زبان سیستم',
     updateAvailable: 'نسخهٔ جدید آماده است',
     updateRequired: 'برای ادامه، نسخهٔ جدید را دانلود کنید.\nپس از دانلود، نصب را تأیید کنید.',
@@ -420,6 +416,9 @@ class S {
     quotaLeft: (left) => '$left باقی مانده',
     quotaUnlimited: 'حجم نامحدود',
     quotaTitle: 'وضعیت اشتراک',
+    lowQuota: 'حجم کمی باقی مانده است.',
+    lowTime: 'مهلت بسته رو به پایان است.',
+    lowQuotaAndTime: 'حجم و مهلت بسته رو به پایان است.',
     quotaTotalLabel: 'حجم کل',
     quotaUsedLabel: 'مصرف‌شده',
     quotaLeftLabel: 'باقی‌مانده',
@@ -462,21 +461,17 @@ class S {
     noServers: 'No servers available',
     settingsTitle: 'Settings & about',
     version: 'Version',
-    serverCount: 'Servers',
     refetchConfigs: 'Fetch configs again',
     configsUpdated: 'Configs updated',
     addTile: 'Add quick settings tile',
     addTileSubtitle: 'Toggle the VPN without opening the app',
     addTileRequested: 'Request sent',
     addTileUnsupported: 'On this Android version, add it manually by editing quick settings',
-    usageNote: 'Usage reports include the app version, the number of opens and the time the app spends on screen.',
-    securityNote: 'Configs are delivered encrypted (double-DH) from the server, and each '
-        'server is pinged from this device.',
     language: 'Language',
     diagnostics: 'Diagnostic log',
     copyReport: 'Copy report',
     reportCopied: 'Report copied',
-    directUnavailable: 'A direct Wi-Fi or mobile data connection is currently unavailable.',
+    externalVpnHint: 'Another VPN is on. If the ping results look wrong, turn it off, then close and reopen this app.',
     languageSystem: 'System language',
     updateAvailable: 'An update is ready',
     updateRequired: 'Download the latest version to continue.\nAfter downloading, confirm installation.',
@@ -562,6 +557,9 @@ class S {
     quotaLeft: (left) => '$left left',
     quotaUnlimited: 'Unlimited data',
     quotaTitle: 'Subscription',
+    lowQuota: 'Your data is running low.',
+    lowTime: 'Your plan expires soon.',
+    lowQuotaAndTime: 'Your data and time are running low.',
     quotaTotalLabel: 'Total data',
     quotaUsedLabel: 'Used',
     quotaLeftLabel: 'Remaining',

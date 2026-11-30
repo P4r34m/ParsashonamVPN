@@ -33,7 +33,7 @@ class _DiagnosticScreenState extends State<DiagnosticScreen> {
   }
 
   String _report(DiagnosticLog log) => [
-    log.report(widget.version), if (_tunnel.isNotEmpty) _tunnel,
+    log.report(widget.version), ..._tunnel.split('\n').where((line) => DiagnosticLog.isRecent(line, DateTime.now())),
   ].join('\n');
 
   @override

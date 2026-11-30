@@ -7,10 +7,15 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.Arrays;
+import java.io.RandomAccessFile;
+import java.nio.channels.FileLock;
+import java.text.ParsePosition;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.concurrent.TimeUnit;
 import java.util.Locale;
 
-/** Written only by the VPN service process. No destinations or config values. */
+/** App-private diagnostic events, shared between the service and the report screen. */
 public final class TunnelEvents {
     private TunnelEvents() {}
 
@@ -25,30 +30,65 @@ public final class TunnelEvents {
     }
 
     public static String read(Context context) {
-        try {
-            return new String(file(context).readFully(), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {
-            return "";
-        }
+        return update(context, null);
     }
 
-    public static synchronized void record(Context context, Event event) {
+    public static void record(Context context, Event event) {
+        update(context, event);
+    }
+
+    public static boolean isRecent(String line, long now) {
+        int end = line.indexOf("  ");
+        if (end < 0) return false;
+        SimpleDateFormat format = timestampFormat();
+        ParsePosition position = new ParsePosition(0);
+        Date date = format.parse(line.substring(0, end), position);
+        return date != null && position.getIndex() == end && date.getTime() <= now
+                && date.getTime() > now - TimeUnit.DAYS.toMillis(1);
+    }
+
+    private static SimpleDateFormat timestampFormat() {
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'XXX", Locale.US);
+        format.setLenient(false);
+        return format;
+    }
+
+    private static synchronized String update(Context context, Event event) {
         AtomicFile file = file(context);
-        FileOutputStream stream = null;
-        try {
-            String[] old = read(context).split("\n");
-            StringBuilder lines = new StringBuilder();
-            for (String line : Arrays.copyOfRange(old, Math.max(0, old.length - 15), old.length)) {
-                if (!line.isEmpty()) lines.append(line).append('\n');
+        File mutex = new File(context.getNoBackupFilesDir(), "tunnel-events.lock");
+        try (RandomAccessFile lockFile = new RandomAccessFile(mutex, "rw");
+             FileLock ignored = lockFile.getChannel().lock()) {
+            String old;
+            try {
+                old = new String(file.readFully(), StandardCharsets.UTF_8);
+            } catch (java.io.FileNotFoundException missing) {
+                old = "";
             }
-            String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'XXX", Locale.US)
-                    .format(new java.util.Date());
-            lines.append(stamp).append("  tunnel-service ").append(event.name());
-            stream = file.startWrite();
-            stream.write(lines.toString().getBytes(StandardCharsets.UTF_8));
-            file.finishWrite(stream);
+            long now = System.currentTimeMillis();
+            ArrayList<String> lines = new ArrayList<>();
+            for (String line : old.split("\n")) {
+                if (isRecent(line, now)) lines.add(line);
+            }
+            if (event != null) {
+                lines.add(timestampFormat().format(new Date(now)) + "  tunnel-service " + event.name());
+            }
+            String text = android.text.TextUtils.join("\n", lines.subList(Math.max(0, lines.size() - 16), lines.size()));
+            if (!text.equals(old)) {
+                if (text.isEmpty()) file.delete();
+                else {
+                    FileOutputStream stream = file.startWrite();
+                    try {
+                        stream.write(text.getBytes(StandardCharsets.UTF_8));
+                        file.finishWrite(stream);
+                    } catch (IOException error) {
+                        file.failWrite(stream);
+                        throw error;
+                    }
+                }
+            }
+            return text;
         } catch (IOException ignored) {
-            if (stream != null) file.failWrite(stream);
+            return "";
         }
     }
 }

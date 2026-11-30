@@ -54,11 +54,6 @@ class SettingsScreen extends StatelessWidget {
             trailing: Text(app.appVersion),
           ),
           ListTile(
-            leading: const Icon(Icons.dns),
-            title: Text(t.serverCount),
-            trailing: Text('${app.servers.length}'),
-          ),
-          ListTile(
             leading: const Icon(Icons.refresh),
             title: Text(t.refetchConfigs),
             onTap: () async {
@@ -106,14 +101,6 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => DiagnosticScreen(version: app.appVersion),
             )),
-          ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              '${t.securityNote}\n\n${t.usageNote}',
-              style: const TextStyle(color: Colors.white54),
-            ),
           ),
         ],
       ),

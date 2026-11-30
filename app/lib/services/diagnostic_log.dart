@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
+import 'package:flutter/services.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -24,22 +27,79 @@ class DiagnosticLog extends ChangeNotifier {
   final List<String> _lines = [];
   Future<void> _writes = Future.value();
 
-  String report(String version) => ['Parsashonam $version', ..._lines].join('\n');
+  static const _native = MethodChannel('freevpn/tunnel_diagnostics');
+  static const _retention = Duration(hours: 24);
+  Timer? _expiry;
+
+  static DateTime? _stamp(String line) {
+    final end = line.indexOf('  ');
+    if (end < 0) return null;
+    return DateTime.tryParse(line.substring(0, end).replaceFirst(' UTC', ''));
+  }
+
+  static bool isRecent(String line, DateTime now) {
+    final at = _stamp(line);
+    return at != null && !at.isAfter(now) && at.isAfter(now.subtract(_retention));
+  }
+
+  String report(String version) {
+    final now = DateTime.now();
+    return ['Parsashonam $version', ..._lines.where((line) => isRecent(line, now))].join('\n');
+  }
 
   Future<void> restore() async {
     try {
-      final raw = await _storage.read(key: _key);
-      if (raw != null) _lines.addAll((jsonDecode(raw) as List).whereType<String>().take(_limit));
+      final raw = Platform.isAndroid
+          ? await _native.invokeMethod<String>('readSupport')
+          : await _storage.read(key: _key);
+      if (raw != null) {
+        _lines.addAll((jsonDecode(raw) as List).whereType<String>());
+        _prune();
+        if (!Platform.isAndroid) _save();
+      }
     } catch (_) {
-      // Reporting must also work when device storage is unavailable.
+      // Diagnostic storage is optional.
     }
+  }
+
+  void _prune() {
+    final now = DateTime.now();
+    _lines.removeWhere((line) => !isRecent(line, now));
+    if (_lines.length > _limit) _lines.removeRange(0, _lines.length - _limit);
+    _expiry?.cancel();
+    if (_lines.isEmpty) return;
+    final oldest = _lines.map((line) => _stamp(line)!).reduce((a, b) => a.isBefore(b) ? a : b);
+    _expiry = Timer(oldest.add(_retention).difference(now), () {
+      _prune();
+      _save();
+      notifyListeners();
+    });
+  }
+
+  void _save() {
+    _writes = _writes.then((_) async {
+      final raw = jsonEncode(_lines);
+      if (Platform.isAndroid) {
+        await _native.invokeMethod<String>('writeSupport', raw);
+      } else if (_lines.isEmpty) {
+        await _storage.delete(key: _key);
+      } else {
+        await _storage.write(key: _key, value: raw);
+      }
+    }).catchError((_) {});
   }
 
   void _add(String event) {
     _lines.add('${localLogTime(DateTime.now())}  $event');
-    if (_lines.length > _limit) _lines.removeAt(0);
+    _prune();
+    _save();
     notifyListeners();
-    _writes = _writes.then((_) => _storage.write(key: _key, value: jsonEncode(_lines))).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _expiry?.cancel();
+    super.dispose();
   }
 
   void configs(String? source, int count, int publicCount) {

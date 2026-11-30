@@ -42,13 +42,22 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        registerDirectApi(flutterEngine.dartExecutor.binaryMessenger)
         registerAppUpdate(flutterEngine.dartExecutor.binaryMessenger)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "freevpn/tunnel_diagnostics")
+        runCatching { DiagnosticCleanup.schedule(applicationContext) }
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "freevpn/tunnel_diagnostics",
+            io.flutter.plugin.common.StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue())
             .setMethodCallHandler { call, result ->
-                if (call.method == "read") {
-                    result.success(com.github.blueboytm.flutter_v2ray.v2ray.utils.TunnelEvents.read(this))
-                } else result.notImplemented()
+                try {
+                    when (call.method) {
+                        "read" -> result.success(com.github.blueboytm.flutter_v2ray.v2ray.utils.TunnelEvents.read(this))
+                        "readSupport" -> result.success(SupportEvents.update(this))
+                        "writeSupport" -> result.success(SupportEvents.update(this, call.arguments as String))
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("DIAGNOSTICS", e.javaClass.simpleName, null)
+                }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
@@ -77,6 +86,9 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "otherVpnActive" -> result.success(
+                            TileStore.vpnTransportUp(this) && !TileStore.isTunnelServiceRunning(this)
+                        )
                         "saveLastServer" -> {
                             TileStore.writeLastServer(
                                 this,

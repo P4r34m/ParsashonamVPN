@@ -5,8 +5,17 @@ import 'package:freevpn/services/diagnostic_log.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('support report window uses elapsed time across local UTC offsets', () {
+    final now = DateTime.utc(2026, 12, 1, 12);
+    expect(DiagnosticLog.isRecent('2026-11-30 15:30:00 UTC+03:30  old', now), isFalse);
+    expect(DiagnosticLog.isRecent('2026-11-30 07:00:01 UTC-05:00  kept', now), isTrue);
+    expect(DiagnosticLog.isRecent('2026-12-01 12:00:00 UTCZ  tunnel-service TUN_READY', now), isTrue);
+    expect(DiagnosticLog.isRecent('unknown time', now), isFalse);
+  });
+
   test('report identifies requests using safe fields and device timezone', () {
     final log = DiagnosticLog();
+    addTearDown(log.dispose);
     final request = RequestOptions(
       path: 'https://private.example/api/v1/configs?token=hidden',
       headers: {'X-Sig': 'do-not-export'},

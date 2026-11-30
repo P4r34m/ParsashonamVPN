@@ -57,6 +57,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool loading = true;
   bool pinging = false;
   bool directProbeUnavailable = false;
+  bool externalVpn = false;
+  bool _disposed = false;
+  int _vpnCheck = 0;
+
+  Future<void> _refreshVpnHint() async {
+    final check = ++_vpnCheck;
+    final active = await TileBridge.otherVpnActive();
+    if (!_disposed && check == _vpnCheck && active != externalVpn) {
+      externalVpn = active;
+      notifyListeners();
+    }
+  }
   bool busy = false; // گارد ضدِ فشردن دوباره‌ی دکمه‌ی اتصال
   bool forceUpdate = false;
   bool maintenance = false;
@@ -171,6 +183,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _connectedServer = selected;
       unawaited(_checkTunnel());
     } else if (!nowConnected && _wasConnected) {
+      unawaited(_refreshVpnHint());
       _stopConnectedPing();
       tunnelWarning = null;
       if (!_inBackground) _retestIfStale();
@@ -243,11 +256,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _lifecycle = state;
     if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshVpnHint());
       unawaited(handleTileAction());
       if (!loading) {
         unawaited(_refreshRemoteSettings());
         final failure = staleReason ?? loadFailure;
-        if (failure != null) _retryDirectIfNeeded(failure);
+        if (failure != null) _retryNetworkIfNeeded(failure);
       }
       if (!loading && !forceUpdate && !maintenance) {
         unawaited(refreshQuota());
@@ -255,8 +269,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (!isConnected) _retestIfStale();
       }
     } else if (_inBackground) {
-      _directRetry?.cancel();
-      _directRetry = null;
+      _networkRetry?.cancel();
+      _networkRetry = null;
       _retryStep = 0;
       // در پس‌زمینه نظرسنجیِ امضاشده‌ی سهمیه نه
       _stopQuotaPolling();
@@ -302,6 +316,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!_observerAdded) {
       WidgetsBinding.instance.addObserver(this);
       _observerAdded = true;
+      unawaited(_refreshVpnHint());
       _lifecycle = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
     }
     loading = true;
@@ -322,17 +337,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await _bootstrapNetwork();
   }
 
-  Timer? _directRetry;
+  Timer? _networkRetry;
   int _retryStep = 0;
 
-  void _retryDirectIfNeeded(AppFailure reason) {
-    final networkFailure = reason.kind == FailureKind.directUnavailable || reason.isNetwork && reason.status == null;
-    if (!networkFailure || _inBackground || _directRetry != null || _retryStep >= 3) {
+  void _retryNetworkIfNeeded(AppFailure reason) {
+    final networkFailure = reason.isNetwork && reason.status == null;
+    if (!networkFailure || _inBackground || _networkRetry != null || _retryStep >= 3) {
       return;
     }
     final delay = [3, 10, 30][_retryStep++];
-    _directRetry = Timer(Duration(seconds: delay), () async {
-      _directRetry = null;
+    _networkRetry = Timer(Duration(seconds: delay), () async {
+      _networkRetry = null;
       if (_inBackground || forceUpdate || maintenance) return;
       await reloadConfigs();
       if (!configsStale && loadFailure == null) {
@@ -416,6 +431,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<AppFailure?> refreshServerList() async {
+    unawaited(_refreshVpnHint());
     final previous = _inflight;
     if (previous != null) await previous;
     final failure = await refreshConfigs(fresh: true);
@@ -466,8 +482,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final fresh = await configClient.fetchConfigs(fresh: bypassCache);
       DiagnosticLog.instance.configs(configClient.lastSource, fresh.length, fresh.where((s) => s.isPublic).length);
-      _directRetry?.cancel();
-      _directRetry = null;
+      _networkRetry?.cancel();
+      _networkRetry = null;
       _retryStep = 0;
       servers = fresh;
       configsStale = false;
@@ -489,7 +505,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (e) {
       final f = await _failureOf(e);
       DiagnosticLog.instance.configFailure(f, _blocks(f.kind) ? 0 : servers.length);
-      _retryDirectIfNeeded(f);
+      _retryNetworkIfNeeded(f);
       debugPrint('[configs] $f');
       if (_blocks(f.kind)) {
         // تصمیمِ قطعیِ پنل، نه قطعی: فهرستِ قبلی (و کشِ آن و سرورِ ذخیره‌ی تایل) باید
@@ -1001,7 +1017,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (mode == ConnectMode.auto) {
         target = _fastestServer(publicOnly: publicOnly);
         if (target == null) {
-          await pingAll();
+          if (!externalVpn) await pingAll();
           target = _fastestServer(publicOnly: publicOnly) ??
               (publicOnly ? servers.where((s) => s.isPublic).firstOrNull : servers.firstOrNull);
         }
@@ -1051,11 +1067,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _disposed = true;
     if (_observerAdded) WidgetsBinding.instance.removeObserver(this);
     _stopConnectedPing();
     vpn.state.removeListener(_onConn);
     vpn.raw.removeListener(_onConn);
-    _directRetry?.cancel();
+    _networkRetry?.cancel();
     noticeTick.dispose();
     _stopQuotaPolling();
     super.dispose();

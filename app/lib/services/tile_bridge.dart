@@ -18,6 +18,17 @@ class TileBridge {
 
   static bool get _supported => !kIsWeb && Platform.isAndroid;
 
+  static Future<bool> otherVpnActive() async {
+    if (!_supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('otherVpnActive') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// کانفیگ کامل آخرین سرور را ذخیره می‌کند تا تایل بتواند بدون باز شدن اپ
   /// دوباره وصل شود. [config] باید همان JSON نهایی باشد که به هسته داده می‌شود.
   static Future<void> saveLastServer({

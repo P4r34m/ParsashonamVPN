@@ -59,6 +59,35 @@ void main() {
   });
 
 
+  testWidgets('card warns about the more urgent limit and handles unavailable data', (tester) async {
+    Future<void> show({int? left, int? hours, bool available = true, String status = 'active'}) async {
+      final app = _QuotaApp(QuotaStatus(enabled: true, available: available, subVersion: 1,
+          limitBytes: left == null ? null : 100, remainingBytes: left, status: status,
+          expiresAt: hours == null ? null : DateTime.now().add(Duration(hours: hours))));
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: ChangeNotifierProvider<AppState>.value(
+        value: app, child: const QuotaCard(),
+      ))));
+      addTearDown(app.dispose);
+    }
+    Color? accent() => tester.widget<Icon>(find.byIcon(Icons.data_usage_rounded)).color;
+    await show(left: 80, hours: 72);
+    final healthy = accent();
+    await show(left: 20, hours: 72);
+    final low = accent();
+    expect(low, isNot(healthy));
+    expect(find.text(S.en.lowQuota), findsOneWidget);
+    await show(hours: 5);
+    expect(find.text(S.en.lowTime), findsOneWidget);
+    expect(accent(), isNot(low));
+    await show(left: 5, hours: 10);
+    expect(find.text(S.en.lowQuotaAndTime), findsOneWidget);
+    await show(hours: 5, status: 'on_hold');
+    expect(accent(), healthy);
+    await show(left: 5, available: false);
+    expect(find.text(S.en.quotaUnavailable), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   group('QuotaStatus.fromJson', () {
     test('پاسخ کاملِ /quota', () {
       final q = QuotaStatus.fromJson({
