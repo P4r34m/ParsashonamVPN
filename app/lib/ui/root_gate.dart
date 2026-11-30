@@ -7,6 +7,7 @@ import '../services/settings_service.dart';
 import '../state/app_state.dart';
 import 'home_screen.dart';
 import 'widgets/update_notice.dart';
+import 'widgets/external_vpn_notice.dart';
 import 'widgets/splash_logo.dart';
 
 /// بر اساس وضعیت AppState صفحه‌ی مناسب را نشان می‌دهد.
@@ -22,6 +23,7 @@ class _RootGateState extends State<RootGate> {
   /// بدون این پرچم عینک وسط سقوط قطع می‌شد و یک‌باره صفحه‌ی اصلی می‌آمد.
   bool _introDone = false;
   String? _offeredVersion;
+  bool _vpnNoticeDismissed = false;
 
   void _offerUpdate(AppState app) {
     final version = app.settings.latestVersion;
@@ -42,6 +44,8 @@ class _RootGateState extends State<RootGate> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
 
+    if (!app.externalVpn) _vpnNoticeDismissed = false;
+
     if (app.loading || !_introDone) {
       return _Splash(
         // چرخنده فقط وقتی لازم است که انیمیشن تمام شده ولی بارگذاری هنوز نه
@@ -56,6 +60,12 @@ class _RootGateState extends State<RootGate> {
     if (app.forceUpdate) return _Update(url: app.settings.updateUrl, version: app.settings.latestVersion);
     if (app.maintenance) {
       return _Maintenance(message: app.settings.maintenanceMessage);
+    }
+    if (app.externalVpn && !_vpnNoticeDismissed && !app.isConnected && !app.isConnecting) {
+      return ExternalVpnNotice(
+        check: app.checkExternalVpn,
+        onContinue: () => setState(() => _vpnNoticeDismissed = true),
+      );
     }
     _offerUpdate(app);
     return const HomeScreen();

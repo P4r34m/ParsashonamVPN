@@ -50,14 +50,6 @@ class HomeScreen extends StatelessWidget {
             Expanded(
               child: CustomScrollView(
                 slivers: [
-                  if (app.externalVpn && !app.isConnected && !app.isConnecting)
-                    SliverToBoxAdapter(
-                      child: ListTile(
-                        leading: const Icon(Icons.info_outline),
-                        title: Text(S.of(context).externalVpnHint,
-                            style: Theme.of(context).textTheme.bodySmall),
-                      ),
-                    ),
                   if (app.settings.announcementEnabled &&
                       (app.settings.announcementText?.isNotEmpty ?? false))
                     SliverToBoxAdapter(

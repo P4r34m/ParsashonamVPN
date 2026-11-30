@@ -61,14 +61,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool _disposed = false;
   int _vpnCheck = 0;
 
-  Future<void> _refreshVpnHint() async {
+  Future<bool?> checkExternalVpn() async {
     final check = ++_vpnCheck;
     final active = await TileBridge.otherVpnActive();
-    if (!_disposed && check == _vpnCheck && active != externalVpn) {
+    if (_disposed || check != _vpnCheck || active == null) return null;
+    if (active != externalVpn) {
       externalVpn = active;
       notifyListeners();
+      if (!active && !loading) unawaited(_pingAfterVpnOff());
+    }
+    return active;
+  }
+
+  Future<void> _pingAfterVpnOff() async {
+    final running = _pingRound;
+    if (running != null) await running;
+    if (!_disposed && !externalVpn && _tunnelIdle && !_inBackground && !forceUpdate && !maintenance) {
+      await pingAll();
     }
   }
+
   bool busy = false; // گارد ضدِ فشردن دوباره‌ی دکمه‌ی اتصال
   bool forceUpdate = false;
   bool maintenance = false;
@@ -183,7 +195,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _connectedServer = selected;
       unawaited(_checkTunnel());
     } else if (!nowConnected && _wasConnected) {
-      unawaited(_refreshVpnHint());
+      unawaited(checkExternalVpn());
       _stopConnectedPing();
       tunnelWarning = null;
       if (!_inBackground) _retestIfStale();
@@ -256,7 +268,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _lifecycle = state;
     if (state == AppLifecycleState.resumed) {
-      unawaited(_refreshVpnHint());
+      unawaited(checkExternalVpn());
       unawaited(handleTileAction());
       if (!loading) {
         unawaited(_refreshRemoteSettings());
@@ -316,7 +328,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!_observerAdded) {
       WidgetsBinding.instance.addObserver(this);
       _observerAdded = true;
-      unawaited(_refreshVpnHint());
+      unawaited(checkExternalVpn());
       _lifecycle = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
     }
     loading = true;
@@ -431,7 +443,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<AppFailure?> refreshServerList() async {
-    unawaited(_refreshVpnHint());
+    unawaited(checkExternalVpn());
     final previous = _inflight;
     if (previous != null) await previous;
     final failure = await refreshConfigs(fresh: true);

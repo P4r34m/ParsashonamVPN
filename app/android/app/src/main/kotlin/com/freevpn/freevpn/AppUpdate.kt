@@ -1,5 +1,6 @@
 package com.freevpn.freevpn
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -16,6 +17,27 @@ internal fun MainActivity.registerAppUpdate(messenger: BinaryMessenger) {
     MethodChannel(messenger, "freevpn/app_update").setMethodCallHandler { call, result ->
         try {
             when (call.method) {
+                "shareApk", "shareLink" -> {
+                    val send = Intent(Intent.ACTION_SEND)
+                    if (call.method == "shareApk") {
+                        if (!applicationInfo.splitSourceDirs.isNullOrEmpty()) {
+                            result.error("SPLIT_INSTALL", null, null)
+                            return@setMethodCallHandler
+                        }
+                        val uri = SharedApkProvider.uri(this)
+                        send.type = SharedApkProvider.MIME
+                        send.putExtra(Intent.EXTRA_STREAM, uri)
+                        send.clipData = ClipData.newRawUri("APK", uri)
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } else {
+                        val url = Uri.parse(requireNotNull(call.argument<String>("url")))
+                        require(url.scheme == "https" && !url.host.isNullOrEmpty() && url.userInfo.isNullOrEmpty())
+                        send.type = "text/plain"
+                        send.putExtra(Intent.EXTRA_TEXT, url.toString())
+                    }
+                    startActivity(Intent.createChooser(send, null))
+                    result.success(null)
+                }
                 "version" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
                 "downloadPath" -> {
                     check(updates.isDirectory || updates.mkdirs())

@@ -18,14 +18,14 @@ class TileBridge {
 
   static bool get _supported => !kIsWeb && Platform.isAndroid;
 
-  static Future<bool> otherVpnActive() async {
+  static Future<bool?> otherVpnActive() async {
     if (!_supported) return false;
     try {
-      return await _channel.invokeMethod<bool>('otherVpnActive') ?? false;
+      return await _channel.invokeMethod<bool>('otherVpnActive');
     } on MissingPluginException {
-      return false;
+      return null;
     } on PlatformException {
-      return false;
+      return null;
     }
   }
 

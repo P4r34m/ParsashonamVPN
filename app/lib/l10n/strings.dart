@@ -39,7 +39,18 @@ class S {
     required this.diagnostics,
     required this.copyReport,
     required this.reportCopied,
+    required this.externalVpnTitle,
     required this.externalVpnHint,
+    required this.checkVpn,
+    required this.continueWithVpn,
+    required this.vpnStillOn,
+    required this.vpnCheckFailed,
+    required this.shareApp,
+    required this.shareApk,
+    required this.shareLink,
+    required this.shareNoLink,
+    required this.shareFailed,
+    required this.shareSplit,
     required this.languageSystem,
     required this.updateAvailable,
     required this.updateRequired,
@@ -160,7 +171,18 @@ class S {
   final String diagnostics;
   final String copyReport;
   final String reportCopied;
+  final String externalVpnTitle;
   final String externalVpnHint;
+  final String checkVpn;
+  final String continueWithVpn;
+  final String vpnStillOn;
+  final String vpnCheckFailed;
+  final String shareApp;
+  final String shareApk;
+  final String shareLink;
+  final String shareNoLink;
+  final String shareFailed;
+  final String shareSplit;
   final String languageSystem;
 
   // --- گیت‌های بروزرسانی و نگهداری ---
@@ -330,7 +352,18 @@ class S {
     diagnostics: 'گزارش عیب‌یابی',
     copyReport: 'کپی گزارش',
     reportCopied: 'گزارش کپی شد',
-    externalVpnHint: 'یک VPN دیگر روشن است. اگر پینگ‌ها درست نمایش داده نشدند، آن را خاموش کن، سپس این برنامه را ببند و دوباره باز کن.',
+    externalVpnTitle: 'یک VPN دیگر روشن است',
+    externalVpnHint: 'برای اندازه‌گیری دقیق پینگ، VPN دیگر را خاموش کن. بعد به همین صفحه برگرد یا «بررسی دوباره» را بزن.',
+    checkVpn: 'بررسی دوباره',
+    continueWithVpn: 'ادامه با VPN روشن',
+    vpnStillOn: 'VPN دیگر هنوز روشن است.',
+    vpnCheckFailed: 'وضعیت VPN مشخص نشد. می‌توانی ادامه بدهی.',
+    shareApp: 'اشتراک‌گذاری برنامه',
+    shareApk: 'ارسال فایل نصب (APK)',
+    shareLink: 'ارسال لینک دانلود',
+    shareNoLink: 'لینک دانلود هنوز منتشر نشده است.',
+    shareFailed: 'اشتراک‌گذاری انجام نشد. دوباره تلاش کن.',
+    shareSplit: 'این نصب چندبخشی است. از گزینهٔ ارسال لینک دانلود استفاده کن.',
     languageSystem: 'زبان سیستم',
     updateAvailable: 'نسخهٔ جدید آماده است',
     updateRequired: 'برای ادامه، نسخهٔ جدید را دانلود کنید.\nپس از دانلود، نصب را تأیید کنید.',
@@ -471,7 +504,18 @@ class S {
     diagnostics: 'Diagnostic log',
     copyReport: 'Copy report',
     reportCopied: 'Report copied',
-    externalVpnHint: 'Another VPN is on. If the ping results look wrong, turn it off, then close and reopen this app.',
+    externalVpnTitle: 'Another VPN is on',
+    externalVpnHint: 'For accurate ping results, turn off the other VPN. Then return here or tap “Check again”.',
+    checkVpn: 'Check again',
+    continueWithVpn: 'Continue with VPN on',
+    vpnStillOn: 'The other VPN is still on.',
+    vpnCheckFailed: 'Couldn’t check the VPN status. You can still continue.',
+    shareApp: 'Share app',
+    shareApk: 'Send APK file',
+    shareLink: 'Send download link',
+    shareNoLink: 'No download link has been published yet.',
+    shareFailed: 'Couldn’t share the app. Please try again.',
+    shareSplit: 'This installation has multiple parts. Use the download link instead.',
     languageSystem: 'System language',
     updateAvailable: 'An update is ready',
     updateRequired: 'Download the latest version to continue.\nAfter downloading, confirm installation.',

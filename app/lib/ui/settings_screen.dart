@@ -5,6 +5,7 @@ import '../l10n/strings.dart';
 import '../services/tile_bridge.dart';
 import '../state/app_state.dart';
 import 'diagnostic_screen.dart';
+import 'widgets/share_app.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -68,6 +69,11 @@ class SettingsScreen extends StatelessWidget {
                 }),
               ));
             },
+          ),
+          ListTile(
+            leading: const Icon(Icons.share_outlined),
+            title: Text(t.shareApp),
+            onTap: () => shareApp(context, app.settings.updateUrl),
           ),
           ListTile(
             leading: const Icon(Icons.language),
