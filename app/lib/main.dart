@@ -20,6 +20,7 @@ import 'services/direct_api_adapter.dart';
 import 'services/diagnostic_log.dart';
 import 'services/app_update_service.dart';
 import 'services/app_failure.dart';
+import 'services/app_usage.dart';
 import 'services/ping_service.dart';
 import 'services/settings_service.dart';
 import 'services/vpn_connection_service.dart';
@@ -93,6 +94,8 @@ Future<void> main() async {
     integrity: DevIntegrityProvider(), // production: Play Integrity واقعی
     appVersion: appVersion,
   );
+
+  AppUsageMonitor(client.reportUsage).start();
 
   final vpn = VpnConnectionService();
   final app = AppState(

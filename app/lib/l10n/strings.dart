@@ -37,6 +37,7 @@ class S {
     required this.addTileRequested,
     required this.addTileUnsupported,
     required this.securityNote,
+    required this.usageNote,
     required this.language,
     required this.diagnostics,
     required this.copyReport,
@@ -157,6 +158,7 @@ class S {
   final String addTileRequested;
   final String addTileUnsupported;
   final String securityNote;
+  final String usageNote;
   final String language;
   final String diagnostics;
   final String copyReport;
@@ -314,7 +316,7 @@ class S {
     chooseServer: 'انتخاب سرور',
     autoFastest: 'انتخاب خودکار سریع‌ترین',
     pingTest: 'تست پینگ',
-    directProbeHint: 'تست روی اینترنت مستقیم گوشی هنوز کامل نشده است.',
+    directProbeHint: 'پینگ مستقیم برای بعضی سرورها در دسترس نیست.',
     noServers: 'سروری موجود نیست',
     settingsTitle: 'تنظیمات و درباره',
     version: 'نسخه',
@@ -325,6 +327,7 @@ class S {
     addTileSubtitle: 'روشن/خاموش کردن VPN بدون باز کردن اپ',
     addTileRequested: 'درخواست افزودن ارسال شد',
     addTileUnsupported: 'در این نسخه‌ی اندروید باید دستی از ویرایش منوی کشویی اضافه کنی',
+    usageNote: 'آمار استفاده شامل نسخهٔ اپ، تعداد دفعات باز کردن و مدت نمایش آن روی صفحه است.',
     securityNote: 'کانفیگ‌ها به‌صورت رمزنگاری‌شده (double-DH) از سرور دریافت می‌شوند و '
         'پینگ هر سرور روی همین دستگاه اندازه‌گیری می‌شود.',
     language: 'زبان',
@@ -455,7 +458,7 @@ class S {
     chooseServer: 'Choose a server',
     autoFastest: 'Automatically picks the fastest',
     pingTest: 'Test ping',
-    directProbeHint: 'The test on your direct internet connection hasn’t finished.',
+    directProbeHint: 'Direct latency is unavailable for some servers.',
     noServers: 'No servers available',
     settingsTitle: 'Settings & about',
     version: 'Version',
@@ -466,6 +469,7 @@ class S {
     addTileSubtitle: 'Toggle the VPN without opening the app',
     addTileRequested: 'Request sent',
     addTileUnsupported: 'On this Android version, add it manually by editing quick settings',
+    usageNote: 'Usage reports include the app version, the number of opens and the time the app spends on screen.',
     securityNote: 'Configs are delivered encrypted (double-DH) from the server, and each '
         'server is pinged from this device.',
     language: 'Language',

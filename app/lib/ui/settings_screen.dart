@@ -111,7 +111,7 @@ class SettingsScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              t.securityNote,
+              '${t.securityNote}\n\n${t.usageNote}',
               style: const TextStyle(color: Colors.white54),
             ),
           ),

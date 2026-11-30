@@ -90,24 +90,39 @@ public final class DelayTester {
     public static long measure(final Context context, final String config, final String url) {
         ensureEnv(context);
         if (!envReady) return -2;
-        Network network = null;
         try (PhysicalNetwork.Routes routes = PhysicalNetwork.acquire(context, false)) {
-            network = routes.networks == null ? null : routes.networks.get(0);
-            final Network selected = network;
             String testConfig = trimForSpeedtest(config);
-            long ms = network == null ? Libv2ray.measureOutboundDelay(testConfig, url)
-                    : Libv2ray.measureOutboundDelayOnNetwork(testConfig, url,
-                        (transport, host, port) -> PhysicalNetwork.openSocket(context, selected, transport, host, port));
-            if (ms >= 0 && network != null) {
-                PhysicalNetwork.markWorking(network);
-                routes.keepForStartup();
+            if (routes.networks == null) {
+                long ms = Libv2ray.measureOutboundDelay(testConfig, url);
+                return PhysicalNetwork.candidates(context) == null ? ms : -2;
             }
-            List<Network> current = PhysicalNetwork.candidates(context);
-            return (network == null ? current == null : current != null && current.contains(network)) ? ms : -2;
+            for (Network network : routes.networks) {
+                java.util.concurrent.atomic.AtomicBoolean connected = new java.util.concurrent.atomic.AtomicBoolean();
+                try {
+                    long ms = Libv2ray.measureOutboundDelayOnNetwork(testConfig, url,
+                        (transport, host, port) -> {
+                            long fd = PhysicalNetwork.openSocket(context, network, transport, host, port);
+                            connected.set(true);
+                            return fd;
+                        });
+                    List<Network> current = PhysicalNetwork.candidates(context);
+                    if (current == null || !current.contains(network)) continue;
+                    if (ms >= 0) {
+                        PhysicalNetwork.markWorking(network);
+                        routes.keepForStartup();
+                        return ms;
+                    }
+                    if (connected.get()) return -1;
+                } catch (Exception ignored) {
+                    if (connected.get()) return -1;
+                }
+                // Another visible bearer may permit direct sockets on this VPN.
+            }
+            return -2;
         } catch (Exception e) {
             Log.e(TAG, e.toString());
             try {
-                return network == null && PhysicalNetwork.candidates(context) == null ? -1L : -2L;
+                return PhysicalNetwork.candidates(context) == null ? -1L : -2L;
             } catch (Exception ignored) {
                 return -2L;
             }

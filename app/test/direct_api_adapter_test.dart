@@ -47,7 +47,15 @@ void main() {
     expect(standard.calls, 0);
   });
 
-  test('a blocked route never retries the request through the VPN', () async {
+  test('marks API data returned over the system route in diagnostics', () async {
+    messenger.setMockMethodCallHandler(channel, (_) async => {
+      'route': 'system', 'status': 200, 'headers': {}, 'body': Uint8List(0),
+    });
+    await adapter.fetch(options, null, null);
+    expect(options.extra['route'], 'system');
+  });
+
+  test('a native failure never replays a signed request in Dart', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       throw PlatformException(code: 'DIRECT_NETWORK');
     });

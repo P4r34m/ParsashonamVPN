@@ -44,6 +44,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         registerDirectApi(flutterEngine.dartExecutor.binaryMessenger)
         registerAppUpdate(flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "freevpn/tunnel_diagnostics")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "read") {
+                    result.success(com.github.blueboytm.flutter_v2ray.v2ray.utils.TunnelEvents.read(this))
+                } else result.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 try {

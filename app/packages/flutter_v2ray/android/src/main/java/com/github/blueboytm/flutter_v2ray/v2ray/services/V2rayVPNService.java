@@ -1,5 +1,6 @@
 package com.github.blueboytm.flutter_v2ray.v2ray.services;
 
+import com.github.blueboytm.flutter_v2ray.v2ray.utils.TunnelEvents;
 import android.app.Service;
 import android.content.Intent;
 import android.net.LocalSocket;
@@ -28,7 +29,7 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
     private ParcelFileDescriptor mInterface;
     private Process process;
     private V2rayConfig v2rayConfig;
-    private boolean isRunning = true;
+    private volatile boolean isRunning = true;
 
     /**
      * [FreeVPN] مرجعِ سرویسِ در حال اجرا.
@@ -63,11 +64,18 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null || !intent.hasExtra("COMMAND")) {
+            // Android may restart a sticky service without its original intent.
+            if (!V2rayCoreManager.getInstance().isV2rayCoreRunning()) stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         AppConfigs.V2RAY_SERVICE_COMMANDS startCommand = (AppConfigs.V2RAY_SERVICE_COMMANDS) intent.getSerializableExtra("COMMAND");
         if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.START_SERVICE)) {
+            TunnelEvents.record(this, TunnelEvents.Event.START_REQUEST);
             v2rayConfig = (V2rayConfig) intent.getSerializableExtra("V2RAY_CONFIG");
             if (v2rayConfig == null) {
-                this.onDestroy();
+                stopSelf(startId);
+                return START_NOT_STICKY;
             }
             if (V2rayCoreManager.getInstance().isV2rayCoreRunning()) {
                 V2rayCoreManager.getInstance().stopCore();
@@ -75,22 +83,22 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
             if (V2rayCoreManager.getInstance().startCore(v2rayConfig)) {
                 Log.e(V2rayProxyOnlyService.class.getSimpleName(), "onStartCommand success => v2ray core started.");
             } else {
-                this.onDestroy();
+                stopSelf(startId);
             }
         } else if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.STOP_SERVICE)) {
+            TunnelEvents.record(this, TunnelEvents.Event.STOP_REQUEST);
             V2rayCoreManager.getInstance().stopCore();
             AppConfigs.V2RAY_CONFIG = null;
         } else if (startCommand.equals(AppConfigs.V2RAY_SERVICE_COMMANDS.MEASURE_DELAY)) {
             V2rayCoreManager.getInstance().replyToDelayRequest(intent);
-        } else {
-            this.onDestroy();
         }
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
-    private void stopAllProcess() {
-        stopForeground(true);
+    private synchronized void stopAllProcess() {
+        if (!isRunning) return;
         isRunning = false;
+        stopForeground(true);
         if (process != null) {
             process.destroy();
         }
@@ -149,8 +157,16 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
                 // هیچ‌کدام نصب نبودند: تونلی که هیچ اپی داخلش نیست بی‌معنی است.
                 Log.e(V2rayVPNService.class.getSimpleName(), "allow-list resolved to zero apps => tunnel would carry nothing");
             }
-        } else if (v2rayConfig.BLOCKED_APPS != null) {
-            for (int i = 0; i < v2rayConfig.BLOCKED_APPS.size(); i++) {
+        } else {
+            // The daemon resolves the outbound server while establishing TUN.
+            // Routing its own DNS into that same unfinished tunnel can make
+            // the core shut down after its resolver exhausts its retries.
+            try {
+                builder.addDisallowedApplication(getPackageName());
+            } catch (android.content.pm.PackageManager.NameNotFoundException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+            for (int i = 0; v2rayConfig.BLOCKED_APPS != null && i < v2rayConfig.BLOCKED_APPS.size(); i++) {
                 try {
                     builder.addDisallowedApplication(v2rayConfig.BLOCKED_APPS.get(i));
                 } catch (Exception e) {
@@ -180,10 +196,17 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
 
         try {
             mInterface = builder.establish();
+            if (mInterface == null) {
+                TunnelEvents.record(this, TunnelEvents.Event.TUN_UNAVAILABLE);
+                stopSelf();
+                return;
+            }
+            TunnelEvents.record(this, TunnelEvents.Event.TUN_READY);
             isRunning = true;
             runTun2socks();
         } catch (Exception e) {
-            stopAllProcess();
+            TunnelEvents.record(this, TunnelEvents.Event.TUN_START_FAILED);
+            stopSelf();
         }
 
     }
@@ -213,8 +236,9 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
             }, "Tun2socks_Thread").start();
             sendFileDescriptor();
         } catch (Exception e) {
+            TunnelEvents.record(this, TunnelEvents.Event.TUN_HELPER_FAILED);
             Log.e("VPN_SERVICE", "FAILED=>", e);
-            this.onDestroy();
+            stopSelf();
         }
     }
 
@@ -256,11 +280,13 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
         if (INSTANCE == this) {
             INSTANCE = null;
         }
+        if (isRunning) stopAllProcess();
         super.onDestroy();
     }
 
     @Override
     public void onRevoke() {
+        TunnelEvents.record(this, TunnelEvents.Event.ANDROID_REVOKED);
         stopAllProcess();
     }
 

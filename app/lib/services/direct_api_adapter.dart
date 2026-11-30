@@ -29,7 +29,7 @@ class DirectApiAdapter implements HttpClientAdapter {
         'pins': pins,
       }))!;
       final route = response['route'];
-      if (route == 'wifi' || route == 'mobile') options.extra['route'] = route;
+      if (route == 'wifi' || route == 'mobile' || route == 'system') options.extra['route'] = route;
       final headers = (response['headers'] as Map).map((k, v) =>
           MapEntry(k.toString().toLowerCase(), (v as List).cast<String>()));
       return ResponseBody.fromBytes(response['body'] as Uint8List, response['status'] as int, headers: headers);

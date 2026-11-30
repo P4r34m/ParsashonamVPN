@@ -175,13 +175,22 @@ class SecureConfigClient {
     throw const ConfigProtocolException(ProtocolFault.notOurs, detail: 'missing "ticket"');
   }
 
-  Future<Map<String, dynamic>?> _signedJson(String path) async {
+  /// Reuses the enrolled device key. Reporting never enrolls a device on its own.
+  Future<bool> reportUsage(List<Map<String, int>> buckets) async {
+    final result = await _signedJson('/api/v1/usage', {
+      'app_version': appVersion,
+      'buckets': buckets,
+    });
+    return result?['ok'] == true;
+  }
+
+  Future<Map<String, dynamic>?> _signedJson(String path, [Map<String, Object> fields = const {}]) async {
     final deviceId = await _readDeviceId();
     if (deviceId == null) return null;
     var clockFixed = false;
     while (true) {
       try {
-        return await _postSigned(path, deviceId);
+        return await _postSigned(path, deviceId, fields);
       } on DioException catch (e) {
         final stale = e.response?.statusCode == 401 && AppFailure.apiErrorCode(e.response) == 'stale_timestamp';
         if (stale && !clockFixed && _learnClockOffset(e.response)) {
@@ -193,10 +202,10 @@ class SecureConfigClient {
     }
   }
 
-  Future<Map<String, dynamic>> _postSigned(String path, String deviceId) async {
+  Future<Map<String, dynamic>> _postSigned(String path, String deviceId, Map<String, Object> fields) async {
     final ts = DateTime.now().millisecondsSinceEpoch + _clockOffsetMs;
     final nonce = base64Encode(sodium.randombytes.buf(16));
-    final raw = jsonEncode({'device_id': deviceId, 'ts': ts, 'nonce': nonce});
+    final raw = jsonEncode({...fields, 'device_id': deviceId, 'ts': ts, 'nonce': nonce});
 
     final res = await dio.post<Object?>(
       path,

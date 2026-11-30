@@ -2,7 +2,7 @@ package com.github.blueboytm.flutter_v2ray.v2ray.core;
 
 import static com.github.blueboytm.flutter_v2ray.v2ray.utils.Utilities.getUserAssetsPath;
 
-import android.Manifest;
+import com.github.blueboytm.flutter_v2ray.v2ray.utils.TunnelEvents;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -10,7 +10,6 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.CountDownTimer;
@@ -18,7 +17,6 @@ import android.os.ResultReceiver;
 import android.util.Log;
 
 import androidx.annotation.RequiresApi;
-import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 
 import com.github.blueboytm.flutter_v2ray.v2ray.interfaces.V2rayServicesListener;
@@ -46,6 +44,7 @@ public final class V2rayCoreManager {
                 return -1;
             }
             try {
+                TunnelEvents.record(v2rayServicesListener.getService(), TunnelEvents.Event.CORE_SHUTDOWN);
                 v2rayServicesListener.stopService();
                 v2rayServicesListener = null;
                 return 0;
@@ -177,13 +176,16 @@ public final class V2rayCoreManager {
         }
         try {
             v2RayPoint.setConfigureFileContent(v2rayConfig.V2RAY_FULL_JSON_CONFIG);
-            v2RayPoint.setDomainName(v2rayConfig.CONNECTED_V2RAY_SERVER_ADDRESS + ":" + v2rayConfig.CONNECTED_V2RAY_SERVER_PORT);
+            String host = v2rayConfig.CONNECTED_V2RAY_SERVER_ADDRESS;
+            if (host.contains(":") && !host.startsWith("[")) host = "[" + host + "]";
+            v2RayPoint.setDomainName(host + ":" + v2rayConfig.CONNECTED_V2RAY_SERVER_PORT);
+            showNotification(v2rayConfig);
+            TunnelEvents.record(v2rayServicesListener.getService(), TunnelEvents.Event.FOREGROUND_READY);
             v2RayPoint.runLoop(false);
             V2RAY_STATE = AppConfigs.V2RAY_STATES.V2RAY_CONNECTED;
-            if (isV2rayCoreRunning()) {
-                showNotification(v2rayConfig);
-            }
+
         } catch (Exception e) {
+            if (v2rayServicesListener != null) TunnelEvents.record(v2rayServicesListener.getService(), TunnelEvents.Event.CORE_START_FAILED);
             Log.e(V2rayCoreManager.class.getSimpleName(), "startCore failed =>", e);
             return false;
         }
@@ -264,14 +266,8 @@ public final class V2rayCoreManager {
             return;
         }
 
-        // Check notification permission for Android 13+
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                return;
-            }
-        }
-
+        // Foreground service promotion is required even when the user has
+        // disabled notification display. Android controls where it is shown.
         Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         if (launchIntent != null) {
             launchIntent.setAction("FROM_DISCONNECT_BTN");

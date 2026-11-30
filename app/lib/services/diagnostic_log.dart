@@ -49,6 +49,9 @@ class DiagnosticLog extends ChangeNotifier {
 
   void configFailure(AppFailure failure, int count) => _add('configs failure=${failure.code} retained=$count');
   void quota(bool? available) => _add('quota available=${available ?? 'unknown'}');
+  void tunnel(bool connected, bool requested) =>
+      _add('tunnel ${connected ? "connected" : requested ? "stopped-by-app" : "disconnected"}');
+  void tunnelProbe(int ms) => _add('connected-delay ${ms < 0 ? "no-response" : "${ms}ms"}');
   void probe(int tested, int passed, int unavailable) =>
       _add('real-delay results=$tested responded=$passed direct-unavailable=$unavailable');
 

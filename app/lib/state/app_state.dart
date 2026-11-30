@@ -165,6 +165,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void _onConn() {
     final nowConnected = isConnected;
+    if (nowConnected != _wasConnected) DiagnosticLog.instance.tunnel(nowConnected, _userStopped);
     if (nowConnected && !_wasConnected) {
       // یک بار پس از اتصال (مثل V2rayNG)؛ بعد از آن فقط با دکمه‌ی کاربر
       _connectedServer = selected;
@@ -210,6 +211,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (session != _pingSession || !isConnected) return;
     connectedPinging = false;
     connectedPing = ms;
+    DiagnosticLog.instance.tunnelProbe(ms);
     tunnelWarning = ms >= 0 ? null : const AppFailure(FailureKind.vpnNoTraffic);
     // وصل شد ولی داده رد نشد: این سرور در عمل کار نمی‌کند، هر چقدر هم پینگش خوب باشد
     if (server != null) _realByUri[server.uri] = (ms: ms, at: DateTime.now());
@@ -287,6 +289,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (session != _pingSession || !isConnected) return;
     connectedPinging = false;
     connectedPing = ms;
+    DiagnosticLog.instance.tunnelProbe(ms);
     if (server != null) _realByUri[server.uri] = (ms: ms, at: DateTime.now());
     notifyListeners();
   }
@@ -419,7 +422,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (failure == null) {
       final oldRound = _pingRound;
       if (oldRound != null) await oldRound;
-      await pingAll();
+      if (isConnected) {
+        await refreshConnectedPing();
+      } else {
+        await pingAll();
+      }
     }
     return failure;
   }
