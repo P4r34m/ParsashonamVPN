@@ -7,6 +7,7 @@ use App\Exceptions\ApiSecurityException;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\ServerKey;
+use App\Services\AppUsage;
 use App\Services\Panel\SubscriptionService;
 use App\Services\Security\Attestation\PlayIntegrityVerifier;
 use Illuminate\Http\JsonResponse;
@@ -77,7 +78,11 @@ class EnrollController extends Controller
             // ردیفِ «superseded» زنده نمی‌شود (کلیدِ قدیمی از بکاپ برگشته)؛ مسیرِ ۲ جایش را می‌گیرد
             if ($same !== null && $same->status !== 'superseded') {
                 $this->refuseIfRevoked($same);
-                $same->forceFill($fresh + ['install_hash' => $installHash ?? $same->install_hash])->save();
+                $same->forceFill($fresh + [
+                    'install_hash' => $installHash ?? $same->install_hash,
+                    'analytics_key' => $same->analytics_key ?? $same->install_hash ?? $installHash ?? $signHash,
+                ])->save();
+                AppUsage::register($same);
 
                 return $same;
             }
@@ -109,9 +114,11 @@ class EnrollController extends Controller
                 'sign_public'   => $data['sign_pub'],
                 'sign_pub_hash' => $signHash,
                 'install_hash'  => $installHash,
+                'analytics_key' => $prev->analytics_key ?? $installHash ?? $signHash,
                 'watermark'     => (string) Str::uuid(),
                 'status'        => 'active',
             ]);
+            AppUsage::register($created);
             if (isset($prev) && $prev !== null) {
                 SubscriptionService::carryLastGood($prev, $created);
             }

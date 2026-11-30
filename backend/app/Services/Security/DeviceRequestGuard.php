@@ -30,6 +30,7 @@ class DeviceRequestGuard
         string $bucket = '',
         ?int $perMin = null,
         ?int $perDay = null,
+        bool $requireSignature = false,
     ): array {
         $raw = $request->getContent();
         $body = json_decode($raw, true);
@@ -60,7 +61,7 @@ class DeviceRequestGuard
         // ۲) دستگاه و امضا
         $device = Device::find($deviceId);
 
-        if ((bool) config('vpn.request.require_signature', false)) {
+        if ($requireSignature || (bool) config('vpn.request.require_signature', false)) {
             if (! $device || ! $device->isUsable() || ! $device->sign_public) {
                 throw new ApiSecurityException('needs_reattest', 'device not enrolled or expired', 401);
             }
