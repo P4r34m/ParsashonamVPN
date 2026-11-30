@@ -29,6 +29,11 @@ final class SettingsResource
         'critical' => 'فقط بحرانی',
     ];
 
+    private const STANDALONE_FIELDS = [
+        'telegram_bot_token', 'telegram_admin_ids', 'telegram_chat_id', 'telegram_thread_id',
+        'telegram_api_base', 'telegram_topics_view',
+    ];
+
     private const GROUPS = [
         'اتصال به پنل VPN (پاسارگارد)' => [
             'panel_enabled' => ['استفاده از پنل', 'boolean'],
@@ -94,8 +99,16 @@ final class SettingsResource
     public static function fields(): array
     {
         $fields = [];
+        $managed = TelegramSettings::load()->managed;
         foreach (self::GROUPS as $group => $entries) {
             foreach ($entries as $key => [$label, $type]) {
+                if ($managed && in_array($key, self::STANDALONE_FIELDS, true)) {
+                    continue;
+                }
+                if ($managed && $key === 'telegram_enabled') {
+                    $fields[] = ['group' => $group, 'key' => 'telegram_managed_chat_id', 'label' => 'گروه مقصد در FreeV2RayBot', 'type' => 'readonly'];
+                    $fields[] = ['group' => $group, 'key' => 'telegram_managed_thread_id', 'label' => 'تاپیک مقصد در FreeV2RayBot', 'type' => 'readonly'];
+                }
                 $field = compact('group', 'key', 'label', 'type');
                 if ($type === 'secret') {
                     $field['write_only'] = true;
@@ -127,6 +140,8 @@ final class SettingsResource
             }
             $key = $field['key'];
             $values[$key] = match ($key) {
+                'telegram_managed_chat_id' => TelegramSettings::load()->managedChatId,
+                'telegram_managed_thread_id' => TelegramSettings::load()->managedThreadId,
                 'telegram_topics_view' => self::topics($model),
                 'telegram_status' => $model->telegram_last_error
                     ? TelegramFormatter::redact($model->telegram_last_error)
@@ -249,12 +264,14 @@ final class SettingsResource
 
     public function testTelegram(AppSetting $model): JsonResponse
     {
-        if (blank($model->telegram_bot_token) || blank($model->telegram_chat_id)) {
+        TelegramSettings::flush();
+        $managed = TelegramSettings::load()->managed;
+        if (! $managed && (blank($model->telegram_bot_token) || blank($model->telegram_chat_id))) {
             throw ValidationException::withMessages(['telegram_chat_id' => 'ابتدا توکن بات و شناسه چت را وارد کن.']);
         }
 
         $notifier = app(TelegramNotifier::class);
-        if ($model->is(AppSetting::query()->first())) {
+        if ($managed || $model->is(AppSetting::query()->first())) {
             $results = $notifier->testSaved('پیام آزمایشی از مدیریت اپ.');
         } else {
             $results = ['چت' => $notifier->sendTest($model->telegram_bot_token, $model->telegram_chat_id,
@@ -264,7 +281,9 @@ final class SettingsResource
             return response()->json(['message' => 'ارسال ناموفق به '.implode('، ', array_keys($failed))], 502);
         }
 
-        return response()->json(['message' => 'پیام آزمایشی ارسال شد.']);
+        return $managed
+            ? response()->json(['message' => 'پیام آزمایشی در صف ارسال FreeV2RayBot قرار گرفت.', 'queued' => true], 202)
+            : response()->json(['message' => 'پیام آزمایشی ارسال شد.']);
     }
 
     private static function topics(AppSetting $model): string
@@ -283,6 +302,9 @@ final class SettingsResource
 
     private static function pollStatus(AppSetting $model): string
     {
+        if (TelegramSettings::load()->managed) {
+            return 'اعلان‌ها در صف FreeV2RayBot قرار می‌گیرند و ربات مشترک آن‌ها را دریافت می‌کند.';
+        }
         if (! filled($model->getRawOriginal('telegram_bot_token')) || TelegramSettings::parseAdminIds($model->telegram_admin_ids) === []) {
             return 'برای دریافت دستور، توکن و شناسه‌های ادمین را ثبت کن.';
         }

@@ -18,7 +18,7 @@ class TelegramTest extends Command
         TelegramSettings::flush();
         $s = TelegramSettings::load();
 
-        if (blank($s->token) || blank($s->chatId)) {
+        if (! $s->managed && (blank($s->token) || blank($s->chatId))) {
             $this->error('توکن بات یا شناسه‌ی چت در پنل ادمین (تنظیمات ← اعلان تلگرام) خالی است؛ چت را می‌شود با فرستادن /setchat به بات تنظیم کرد.');
 
             return self::FAILURE;
@@ -28,7 +28,7 @@ class TelegramTest extends Command
         $results = $notifier->testSaved($this->option('text') ?: 'پیام آزمایشی از خط فرمان سرور.');
 
         foreach ($results as $label => $error) {
-            $error === null ? $this->info("{$label}: ارسال شد.") : $this->error("{$label}: {$error}");
+            $error === null ? $this->info($s->managed ? 'پیام در صف FreeV2RayBot ثبت شد.' : "{$label}: ارسال شد.") : $this->error("{$label}: {$error}");
         }
 
         if (array_filter($results) !== []) {

@@ -2,13 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\AppSettings\Pages\EditAppSetting;
 use App\Models\AppSetting;
+use App\Models\User;
 use App\Services\Admin\SettingsResource;
 use App\Services\Telegram\TelegramSettings;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class AdminSettingsResourceTest extends TestCase
@@ -65,6 +70,56 @@ class AdminSettingsResourceTest extends TestCase
     {
         $this->expectException(ValidationException::class);
         SettingsResource::attributes(Request::create('/', 'PATCH', ['telegram_update_offset' => 7]), false);
+    }
+
+    public function test_managed_settings_show_destination_and_hide_standalone_setup(): void
+    {
+        $record = $this->pairBot();
+        $this->actingAs(User::factory()->create());
+        $page = Livewire::test(EditAppSetting::class, ['record' => $record->getRouteKey()])
+            ->assertSee('گروه مقصد در FreeV2RayBot')
+            ->assertSee('-1001234567890')
+            ->assertDontSee('@userinfobot');
+        $page->set('data.telegram_chat_id', '77777')
+            ->set('data.telegram_enabled', true)
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame('88888', $record->refresh()->telegram_chat_id);
+        $this->assertTrue($record->telegram_enabled);
+
+        $view = SettingsResource::values($record);
+        $this->assertSame('-1001234567890', $view['telegram_managed_chat_id']);
+        $this->assertEquals(13, $view['telegram_managed_thread_id']);
+        $this->assertArrayNotHasKey('telegram_chat_id', $view);
+        $this->assertNotContains('telegram_bot_token', array_column(SettingsResource::fields(), 'key'));
+        $this->expectException(ValidationException::class);
+        SettingsResource::attributes(Request::create('/', 'PATCH', ['telegram_chat_id' => '77777']), false, $record);
+    }
+
+    public function test_managed_test_buttons_queue_without_a_standalone_token(): void
+    {
+        $record = $this->pairBot();
+        Http::fake();
+        $response = (new SettingsResource)->testTelegram($record);
+        $this->assertSame(202, $response->status());
+        $this->assertTrue($response->getData(true)['queued']);
+        $this->actingAs(User::factory()->create());
+        $button = TestAction::make('telegramTest')->schemaComponent('telegramActions', 'form');
+        Livewire::test(EditAppSetting::class, ['record' => $record->getRouteKey()])
+            ->callAction($button)
+            ->assertNotified('پیام آزمایشی در صف ارسال FreeV2RayBot قرار گرفت.');
+        $this->assertDatabaseCount('free_app_notifications', 2);
+        $this->assertNull($record->refresh()->telegram_last_ok_at);
+        Http::assertNothingSent();
+    }
+
+    private function pairBot(): AppSetting
+    {
+        $record = AppSetting::current();
+        $record->update(['telegram_chat_id' => '88888']);
+        DB::table('free_app_relay')->where('id', 1)->update(['chat_id' => '-1001234567890', 'thread_id' => 13]);
+        TelegramSettings::flush();
+
+        return $record;
     }
 
     public function test_panel_groups_and_test_connection_use_the_selected_record(): void

@@ -1,11 +1,14 @@
 <?php
 
 use App\Http\Controllers\Admin\ManagementController;
+use App\Http\Controllers\Admin\NotificationsController;
 use App\Http\Middleware\AuthenticatePanelAdmin;
 use App\Services\Admin\SettingsResource;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin/v1')->middleware(['throttle:180,1,admin-api', AuthenticatePanelAdmin::class])->group(function () {
+    Route::post('free-app/notifications/poll', [NotificationsController::class, 'poll']);
+    Route::post('free-app/notifications/ack', [NotificationsController::class, 'ack']);
     Route::get('schema', [ManagementController::class, 'schema']);
     Route::post('servers/rotate', [ManagementController::class, 'rotate']);
     Route::post('servers/reorder', [ManagementController::class, 'reorder']);

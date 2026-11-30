@@ -261,16 +261,23 @@ class AppSettingForm
 
     private static function telegramSection(): Section
     {
+        $managed = fn (): bool => TelegramSettings::load()->managed;
+
         return Section::make('اعلان تلگرام به ادمین')
-            ->description('خطاهای مهم سرور، خطاهای اپ، هجوم‌های امنیتی و پاداش‌های تبلیغیِ نامعلوم به این چت می‌آید؛ در گروهِ تاپیک‌دار هر دسته در تاپیک «APP | …» خودش. برای ربات مشترکِ دارای وب‌هوک، شناسهٔ ادمین‌ها را خالی بگذار و گروه و تاپیک مقصد را دستی انتخاب کن. برای ربات اختصاصی، توکن و شناسهٔ خودت را ذخیره کن و در گروه /setchat بفرست. تکرارها خلاصه می‌شوند و راز‌ها (توکن، کلید پنل، لینک کانفیگ) هرگز فرستاده نمی‌شوند.')
+            ->description(fn (): string => $managed()
+                ? 'اعلان‌ها را FreeV2RayBot به گروه و تاپیک زیر می‌فرستد.'
+                : 'خطاهای مهم سرور، خطاهای اپ، هجوم‌های امنیتی و پاداش‌های تبلیغیِ نامعلوم به این چت می‌آید؛ در گروهِ تاپیک‌دار هر دسته در تاپیک «APP | …» خودش. برای ربات مشترکِ دارای وب‌هوک، شناسهٔ ادمین‌ها را خالی بگذار و گروه و تاپیک مقصد را دستی انتخاب کن. برای ربات اختصاصی، توکن و شناسهٔ خودت را ذخیره کن و در گروه /setchat بفرست. تکرارها خلاصه می‌شوند و راز‌ها (توکن، کلید پنل، لینک کانفیگ) هرگز فرستاده نمی‌شوند.')
             ->columns(2)
             ->schema([
                 Toggle::make('telegram_enabled')
                     ->label('ارسال هشدار')
-                    ->helperText('اول چت را با /setchat تنظیم و با «پیام آزمایشی» تست کن، بعد روشن کن. دستورهای بات به این کلید وابسته نیستند.')
+                    ->helperText(fn (): string => $managed()
+                        ? 'با پیام آزمایشی، دریافت اعلان در تاپیک مقصد را بررسی کن.'
+                        : 'اول چت را با /setchat تنظیم و با «پیام آزمایشی» تست کن، بعد روشن کن. دستورهای بات به این کلید وابسته نیستند.')
                     ->columnSpanFull(),
 
                 TextInput::make('telegram_bot_token')
+                    ->hidden($managed)
                     ->label('توکن بات')
                     ->password()
                     ->revealable()
@@ -286,6 +293,7 @@ class AppSettingForm
                     ->validationMessages(['regex' => 'قالب توکن درست نیست؛ باید شبیه 123456789:AA… باشد.']),
 
                 TextInput::make('telegram_admin_ids')
+                    ->hidden($managed)
                     ->label('شناسه‌ی عددی ادمین‌ها (لازم برای دستورهای بات)')
                     ->placeholder('123456789, 987654321')
                     ->helperText('بات فقط به همین شناسه‌ها جواب می‌دهد و بقیه را کاملاً نادیده می‌گیرد؛ خالی = به هیچ‌کس جواب نمی‌دهد. چندتا را با کاما یا فاصله جدا کن. شناسه‌ی خودت را از @userinfobot بگیر. در گروه «ناشناس» (Remain anonymous) نباش، وگرنه بات تو را نمی‌شناسد.')
@@ -295,6 +303,7 @@ class AppSettingForm
                     ->dehydrateStateUsing(fn (?string $state) => ($ids = TelegramSettings::parseAdminIds($state)) === [] ? null : implode(', ', $ids)),
 
                 TextInput::make('telegram_chat_id')
+                    ->hidden($managed)
                     ->label('شناسه‌ی چت')
                     ->placeholder('-1001234567890')
                     ->helperText('لازم نیست دستی پر کنی: در گروه یا چت خصوصیِ مقصد، دستور /setchat را برای بات بفرست تا خودکار پر شود (و در گروهِ تاپیک‌دار، تاپیک‌ها ساخته شوند). دستی: عدد کاربر، یا -100… برای گروه.')
@@ -305,6 +314,7 @@ class AppSettingForm
                     ->dehydrated(fn (mixed $state, Get $get): bool => (string) $state !== (string) $get('telegram_chat_id_loaded')),
 
                 TextInput::make('telegram_thread_id')
+                    ->hidden($managed)
                     ->label('شناسهٔ تاپیک اعلان (ربات مشترک)')
                     ->helperText('برای ارسال با ربات فعلی، آن را به گروه اضافه کن، شناسهٔ گروه و تاپیک را وارد کن و شناسهٔ ادمین‌ها را خالی بگذار. در این حالت دریافت پیام‌ها همچنان با ربات فعلی است.')
                     ->rule('regex:/^[1-9][0-9]{0,15}$/')
@@ -320,7 +330,18 @@ class AppSettingForm
                     ->dehydrated(false),
 
                 // تاپیک‌ها را فقط خودِ بات می‌سازد (/setchat، /topics)؛ اینجا فقط نمایش
+                TextEntry::make('telegram_managed_chat_id')
+                    ->label('گروه مقصد در FreeV2RayBot')
+                    ->visible($managed)
+                    ->state(fn () => TelegramSettings::load()->managedChatId),
+
+                TextEntry::make('telegram_managed_thread_id')
+                    ->label('تاپیک مقصد در FreeV2RayBot')
+                    ->visible($managed)
+                    ->state(fn () => TelegramSettings::load()->managedThreadId),
+
                 TextEntry::make('telegram_topics_view')
+                    ->hidden($managed)
                     ->label('تاپیک‌های بات')
                     ->state(function (?AppSetting $record): array {
                         $threads = \App\Services\Telegram\TelegramTopics::forChat(
@@ -362,6 +383,7 @@ class AppSettingForm
                     ->inline(false),
 
                 TextInput::make('telegram_api_base')
+                    ->hidden($managed)
                     ->label('آدرس API تلگرام (اختیاری)')
                     ->placeholder('https://api.telegram.org')
                     ->url()
@@ -385,6 +407,9 @@ class AppSettingForm
                 TextEntry::make('telegram_bot_status')
                     ->label('وضعیت بات (دریافت دستورها)')
                     ->state(function (?AppSetting $record): string {
+                        if (TelegramSettings::load()->managed) {
+                            return 'اعلان‌ها در صف FreeV2RayBot قرار می‌گیرند و ربات مشترک آن‌ها را دریافت می‌کند.';
+                        }
                         if (blank(rescue(fn () => $record?->telegram_bot_token, null, false))) {
                             return 'خاموش — توکن بات را وارد و ذخیره کن.';
                         }
@@ -416,6 +441,18 @@ class AppSettingForm
                             TelegramSettings::flush();
                             $saved = TelegramSettings::load();
 
+                            $notifier = app(TelegramNotifier::class);
+                            if ($saved->managed) {
+                                $result = $notifier->testSaved('پیام آزمایشی از پنل ادمین.');
+                                if (array_filter($result)) {
+                                    Notification::make()->title('ثبت پیام آزمایشی در صف ناموفق بود.')->danger()->send();
+                                } else {
+                                    Notification::make()->title('پیام آزمایشی در صف ارسال FreeV2RayBot قرار گرفت.')->success()->send();
+                                }
+
+                                return;
+                            }
+
                             $token = filled($get('telegram_bot_token')) ? (string) $get('telegram_bot_token') : (string) $saved->token;
                             // فیلدِ دست‌نخورده یعنی «همان ذخیره‌شده» — شاید بات بعد از باز شدن فرم
                             // با /setchat عوضش کرده؛ همان منطقِ ذخیره‌ی فرم
@@ -430,7 +467,6 @@ class AppSettingForm
                             }
 
                             $thread = (string) $get('telegram_thread_id');
-                            $notifier = app(TelegramNotifier::class);
                             // وضعیتِ «آخرین ارسال» فقط وقتی ثبت می‌شود که تستِ همان تنظیماتِ ذخیره‌شده باشد
                             $results = $token === (string) $saved->token && $chatId === (string) $saved->chatId && $apiBase === $saved->apiBase && $thread === (string) $saved->threadId
                                 ? $notifier->testSaved('پیام آزمایشی از پنل ادمین.')

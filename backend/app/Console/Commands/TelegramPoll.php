@@ -63,6 +63,9 @@ class TelegramPoll extends Command
         $confirm = null; // offsetِ درخواست بعدی؛ null = «از اولین تأییدنشده»، به انتخاب خودِ تلگرام
 
         do {
+            if ($this->relayTookOver()) {
+                return self::SUCCESS;
+            }
             // تلگرام اتصال را تا این مدت باز نگه می‌دارد و به محض رسیدن پیام جواب می‌دهد؛
             // چند ثانیه حاشیه تا اجرای بعدیِ زمان‌بند با این یکی هم‌پوشانی نداشته باشد
             $wait = $once ? 0 : max(0, min((int) config('telegram.poll_timeout', 20), (int) floor($deadline - $this->clock()) - 5));
@@ -73,6 +76,10 @@ class TelegramPoll extends Command
                 'timeout'         => $wait,
                 'allowed_updates' => ['message'],
             ], fn ($v) => $v !== null), $wait + 10);
+
+            if ($this->relayTookOver()) {
+                return self::SUCCESS;
+            }
 
             if (! $res['ok']) {
                 $this->markPoll($res['description']);
@@ -122,11 +129,18 @@ class TelegramPoll extends Command
         } while (! $once && $deadline - $this->clock() > 6);
 
         // دسته‌ی آخر همین حالا تأیید شود، نه در اجرای بعد (که بدون offset شروع می‌شود)
-        if ($confirm !== null) {
+        if ($confirm !== null && ! $this->relayTookOver()) {
             $api->call('getUpdates', ['offset' => $confirm, 'timeout' => 0, 'limit' => 1, 'allowed_updates' => ['message']], 10);
         }
 
         return self::SUCCESS;
+    }
+
+    private function relayTookOver(): bool
+    {
+        TelegramSettings::flush();
+
+        return TelegramSettings::load()->managed;
     }
 
     /**
@@ -140,7 +154,7 @@ class TelegramPoll extends Command
         // ۴۰۹ یعنی روی همین بات وب‌هوک فعال است (مثلاً از یک نصب قبلی) و تا وقتی هست
         // getUpdates هرگز کار نمی‌کند. فقط یک بار در هر اجرا حذفش می‌کنیم؛ صف پیام‌ها
         // دور ریخته نمی‌شود. «terminated by other getUpdates» یعنی پولرِ دیگر، نه وب‌هوک.
-        if ($res['status'] === 409 && ! $this->webhookCleared
+        if ($res['status'] === 409 && ! $this->webhookCleared && ! $this->relayTookOver()
             && ! str_contains(strtolower($res['description']), 'other getupdates')) {
             $this->webhookCleared = true;
             $api->call('deleteWebhook', ['drop_pending_updates' => false]);

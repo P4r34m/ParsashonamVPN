@@ -49,7 +49,7 @@ class TelegramNotifier
             // تأخیر در کنسول هم مهم نیست.
             $inline = self::passes($message->level, (string) config('telegram.blocking_from', 'critical'))
                 || (app()->runningInConsole() && ! app()->runningUnitTests());
-            if ($inline) {
+            if ($settings->managed || $inline) {
                 $this->deliver($message);
 
                 return;
@@ -107,6 +107,16 @@ class TelegramNotifier
         TelegramSettings::flush();
         $s = TelegramSettings::load();
 
+        if ($s->managed) {
+            try {
+                FreeAppRelay::enqueue(self::testHtml(TelegramFormatter::redact($note)));
+
+                return ['FreeV2RayBot' => null];
+            } catch (Throwable) {
+                return ['FreeV2RayBot' => 'ثبت پیام در صف امکان‌پذیر نشد.'];
+            }
+        }
+
         if (blank($s->token) || blank($s->chatId)) {
             return ['چت' => 'توکن بات یا چت مقصد تنظیم نشده.'];
         }
@@ -149,6 +159,7 @@ class TelegramNotifier
         if (self::$inFlight) {
             return;
         }
+        TelegramSettings::flush();
         $settings = TelegramSettings::load();
         if (! $settings->usable()) {
             return;
@@ -167,7 +178,11 @@ class TelegramNotifier
                 $html .= "\n<i>و " . $suppressed . ' هشدار دیگر در این بازه ارسال نشد.</i>';
             }
 
-            $this->remember($this->route($html, $message->category, $settings));
+            if ($settings->managed) {
+                FreeAppRelay::enqueue($html);
+            } else {
+                $this->remember($this->route($html, $message->category, $settings));
+            }
         } catch (Throwable $e) {
             // محتمل‌ترین خرابی (api.telegram.org فیلتر، رله قطع) همین‌جاست؛ بدون ثبت در
             // وضعیتِ پنل، ادمین «✅ موفق» می‌دید در حالی که همه‌ی هشدارها گم می‌شد.
