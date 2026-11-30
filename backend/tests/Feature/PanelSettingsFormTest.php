@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\AppSettings\Pages\EditAppSetting;
 use App\Models\AppSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -66,6 +68,30 @@ class PanelSettingsFormTest extends TestCase
 
         // کلید باید با هدر درست فرستاده شده باشد، نه به‌صورت Bearer
         Http::assertSent(fn ($req) => $req->hasHeader('X-Api-Key', 'pg_key_test'));
+    }
+
+    public function test_replacing_a_removed_group_with_the_visible_group(): void
+    {
+        Http::fake(['panel.test/api/groups*' => Http::response([
+            'groups' => [['id' => 17, 'name' => 'App']],
+        ])]);
+        $setting = AppSetting::current();
+        $setting->update([
+            'panel_enabled' => true,
+            'panel_base_url' => 'https://panel.test',
+            'panel_api_key' => 'pg_key_test',
+            'panel_group_ids' => [3],
+        ]);
+        $this->actingAs($this->admin());
+        $page = Livewire::test(EditAppSetting::class, ['record' => $setting->getRouteKey()]);
+        $page->assertSee('App');
+        // Livewire appends a checked ID to the pre-existing checkbox state.
+        $page->set('data.panel_group_ids', [...$page->get('data.panel_group_ids'), '17'])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame([17], $setting->fresh()->panel_group_ids);
+
+        $page->set('data.panel_group_ids', ['999'])->call('save')->assertHasFormErrors();
+        $this->assertSame([17], $setting->fresh()->panel_group_ids);
     }
 
     /** اگر پنل در دسترس نباشد، فرم نباید بترکد؛ فقط فهرست گروه‌ها خالی می‌ماند. */

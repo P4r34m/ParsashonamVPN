@@ -18,6 +18,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Cache;
 
@@ -76,7 +77,7 @@ class AppSettingForm
                     Action::make('testPanel')
                         ->label('تست اتصال و خواندن گروه‌ها')
                         ->icon('heroicon-o-signal')
-                        ->action(function (Get $get): void {
+                        ->action(function (Get $get, Set $set): void {
                             [$url, $key] = [(string) $get('panel_base_url'), (string) $get('panel_api_key')];
 
                             if ($url === '' || $key === '') {
@@ -89,8 +90,13 @@ class AppSettingForm
                             }
 
                             try {
-                                $message = (new PasarGuardDriver($url, $key))->testConnection();
-                                Cache::forget(self::groupsCacheKey($url, $key)); // فهرست تازه بخوان
+                                $groups = (new PasarGuardDriver($url, $key))->listGroups();
+                                Cache::put(self::groupsCacheKey($url, $key), $groups, 60);
+                                if ($groups !== []) {
+                                    $set('panel_group_ids', self::visibleGroupIds($get('panel_group_ids'), $groups));
+                                }
+                                $message = $groups === [] ? 'اتصال برقرار شد، ولی هیچ گروهی پیدا نشد.'
+                                    : 'اتصال برقرار است — ' . count($groups) . ' گروه پیدا شد.';
                                 Notification::make()->title($message)->success()->send();
                             } catch (PanelException $e) {
                                 Notification::make()
@@ -112,6 +118,12 @@ class AppSettingForm
                     ->label('گروه‌های کاربر جدید')
                     ->helperText('فهرست زنده از خودِ پنل خوانده می‌شود. اگر خالی است، آدرس و کلید را وارد کن و روی «تست اتصال» بزن.')
                     ->options(fn (Get $get): array => self::panelGroups($get))
+                    ->afterStateHydrated(function (CheckboxList $component, Get $get, $state): void {
+                        $groups = self::panelGroups($get);
+                        if ($groups !== []) {
+                            $component->state(self::visibleGroupIds($state, $groups));
+                        }
+                    })
                     // بدون گروه، پاسارگارد ساخت کاربر را رد می‌کند
                     ->required(fn (Get $get): bool => (bool) $get('panel_enabled'))
                     ->minItems(fn (Get $get): int => $get('panel_enabled') ? 1 : 0)
@@ -147,13 +159,17 @@ class AppSettingForm
             return [];
         }
 
-        return Cache::remember(self::groupsCacheKey($url, $key), 60, function () use ($url, $key) {
-            try {
-                return (new PasarGuardDriver($url, $key))->listGroups();
-            } catch (\Throwable) {
-                return []; // پنل در دسترس نیست؛ فرم نباید بترکد
-            }
-        });
+        try {
+            return Cache::remember(self::groupsCacheKey($url, $key), 60,
+                fn (): array => (new PasarGuardDriver($url, $key))->listGroups());
+        } catch (PanelException) {
+            return [];
+        }
+    }
+
+    private static function visibleGroupIds(?array $selected, array $groups): array
+    {
+        return array_values(array_intersect($selected ?? [], array_keys($groups)));
     }
 
     private static function groupsCacheKey(string $url, string $key): string
