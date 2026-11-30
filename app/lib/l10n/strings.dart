@@ -25,6 +25,7 @@ class S {
     required this.chooseServer,
     required this.autoFastest,
     required this.pingTest,
+    required this.directProbeHint,
     required this.noServers,
     required this.settingsTitle,
     required this.version,
@@ -138,6 +139,7 @@ class S {
   final String chooseServer;
   final String autoFastest;
   final String pingTest;
+  final String directProbeHint;
   final String noServers;
 
   // --- تنظیمات ---
@@ -292,6 +294,7 @@ class S {
     chooseServer: 'انتخاب سرور',
     autoFastest: 'انتخاب خودکار سریع‌ترین',
     pingTest: 'تست پینگ',
+    directProbeHint: 'تست مستقیم کامل نشد. وای‌فای یا دیتای گوشی را بررسی کن. اگر VPN دیگری روشن است، این اپ را در تنظیمات آن از تونل خارج کن و دوباره تست بگیر.',
     noServers: 'سروری موجود نیست',
     settingsTitle: 'تنظیمات و درباره',
     version: 'نسخه',
@@ -428,6 +431,7 @@ class S {
     chooseServer: 'Choose a server',
     autoFastest: 'Automatically picks the fastest',
     pingTest: 'Test ping',
+    directProbeHint: 'Direct testing could not finish. Check Wi-Fi or mobile data. If another VPN is active, exclude this app in its settings and try again.',
     noServers: 'No servers available',
     settingsTitle: 'Settings & about',
     version: 'Version',

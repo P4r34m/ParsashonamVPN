@@ -67,12 +67,8 @@ public class FlutterV2rayPlugin implements FlutterPlugin, ActivityAware, PluginR
                 if (v2rayBroadCastReceiver == null) {
                     v2rayBroadCastReceiver = new V2rayReceiver();
                 }
-                IntentFilter filter = new IntentFilter("V2RAY_CONNECTION_INFO");
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    activity.registerReceiver(v2rayBroadCastReceiver, filter, Context.RECEIVER_EXPORTED);
-                } else {
-                    activity.registerReceiver(v2rayBroadCastReceiver, filter);
-                }
+                IntentFilter filter = new IntentFilter(activity.getPackageName() + ".V2RAY_CONNECTION_INFO");
+                androidx.core.content.ContextCompat.registerReceiver(activity, v2rayBroadCastReceiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
             }
 
             @Override
@@ -196,12 +192,8 @@ public class FlutterV2rayPlugin implements FlutterPlugin, ActivityAware, PluginR
             if (v2rayBroadCastReceiver == null) {
                 v2rayBroadCastReceiver = new V2rayReceiver();
             }
-            IntentFilter filter = new IntentFilter("V2RAY_CONNECTION_INFO");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                activity.registerReceiver(v2rayBroadCastReceiver, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                activity.registerReceiver(v2rayBroadCastReceiver, filter);
-            }
+            IntentFilter filter = new IntentFilter(activity.getPackageName() + ".V2RAY_CONNECTION_INFO");
+            androidx.core.content.ContextCompat.registerReceiver(activity, v2rayBroadCastReceiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         }
     }
 
@@ -221,12 +213,8 @@ public class FlutterV2rayPlugin implements FlutterPlugin, ActivityAware, PluginR
             if (v2rayBroadCastReceiver == null) {
                 v2rayBroadCastReceiver = new V2rayReceiver();
             }
-            IntentFilter filter = new IntentFilter("V2RAY_CONNECTION_INFO");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                activity.registerReceiver(v2rayBroadCastReceiver, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                activity.registerReceiver(v2rayBroadCastReceiver, filter);
-            }
+            IntentFilter filter = new IntentFilter(activity.getPackageName() + ".V2RAY_CONNECTION_INFO");
+            androidx.core.content.ContextCompat.registerReceiver(activity, v2rayBroadCastReceiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         }
     }
 

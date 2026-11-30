@@ -126,7 +126,7 @@ public final class V2rayCoreManager {
                     totalUpload = totalUpload + uploadSpeed;
                 }
                 SERVICE_DURATION = Utilities.convertIntToTwoDigit(hours) + ":" + Utilities.convertIntToTwoDigit(minutes) + ":" + Utilities.convertIntToTwoDigit(seconds);
-                Intent connection_info_intent = new Intent("V2RAY_CONNECTION_INFO");
+                Intent connection_info_intent = new Intent(context.getPackageName() + ".V2RAY_CONNECTION_INFO").setPackage(context.getPackageName());
                 connection_info_intent.putExtra("STATE", V2rayCoreManager.getInstance().V2RAY_STATE);
                 connection_info_intent.putExtra("DURATION", SERVICE_DURATION);
                 connection_info_intent.putExtra("UPLOAD_SPEED", uploadSpeed);
@@ -218,7 +218,8 @@ public final class V2rayCoreManager {
         uploadSpeed = 0;
         downloadSpeed = 0;
         if (v2rayServicesListener != null) {
-            Intent connection_info_intent = new Intent("V2RAY_CONNECTION_INFO");
+            Context context = v2rayServicesListener.getService();
+            Intent connection_info_intent = new Intent(context.getPackageName() + ".V2RAY_CONNECTION_INFO").setPackage(context.getPackageName());
             connection_info_intent.putExtra("STATE", V2rayCoreManager.getInstance().V2RAY_STATE);
             connection_info_intent.putExtra("DURATION", SERVICE_DURATION);
             connection_info_intent.putExtra("UPLOAD_SPEED", uploadSpeed);

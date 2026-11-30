@@ -55,6 +55,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool loading = true;
   bool pinging = false;
+  bool directProbeUnavailable = false;
   bool busy = false; // گارد ضدِ فشردن دوباره‌ی دکمه‌ی اتصال
   bool forceUpdate = false;
   bool maintenance = false;
@@ -796,6 +797,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _measureServers() async {
     if (servers.isEmpty || !_tunnelIdle) return;
+    directProbeUnavailable = false;
     pinging = true;
     notifyListeners();
     try {
@@ -825,7 +827,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       shouldTest: _mayRealTest,
       onEach: (s, ms) {
         // عمداً مانده: تنها راهِ دیدنِ نتیجه‌ی تستِ واقعی روی گوشی
-        if (PingService.untested(ms)) return;
+        if (PingService.untested(ms)) {
+          directProbeUnavailable = true;
+          _realByUri.remove(s.uri);
+          _realRoundAt = null;
+          notifyListeners();
+          return;
+        }
         debugPrint('[real] ${s.name}: ${ms < 0 ? 'FAIL' : '$ms ms'}');
         _realByUri[s.uri] = (ms: ms, at: DateTime.now());
         notifyListeners();

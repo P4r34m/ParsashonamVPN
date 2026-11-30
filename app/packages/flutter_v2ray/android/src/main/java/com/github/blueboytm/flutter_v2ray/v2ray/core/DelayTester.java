@@ -4,6 +4,9 @@ import static com.github.blueboytm.flutter_v2ray.v2ray.utils.Utilities.getUserAs
 
 import android.content.Context;
 import android.util.Log;
+import android.net.Network;
+import java.util.Objects;
+import com.github.blueboytm.flutter_v2ray.v2ray.utils.PhysicalNetwork;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -39,6 +42,11 @@ public final class DelayTester {
             // با log.Fatalf کلِ پروسه‌ی اپ را می‌کشد
             go.Seq.setContext(context.getApplicationContext());
             Libv2ray.initV2Env(getUserAssetsPath(context), "");
+            Context app = context.getApplicationContext();
+            Libv2ray.initProbeDialer((transport, host, port) -> {
+                Network network = PhysicalNetwork.forProbe(app);
+                return network == null ? -1 : PhysicalNetwork.openSocket(app, network, transport, host, port);
+            });
             envReady = true;
         } catch (Throwable e) {
             Log.e(TAG, "ensureEnv failed => ", e);
@@ -81,11 +89,22 @@ public final class DelayTester {
     /** میلی‌ثانیه، یا -1 اگر وصل نشد (هر خطا مثل V2rayNG به -1 نگاشت می‌شود). */
     public static long measure(final Context context, final String config, final String url) {
         ensureEnv(context);
+        if (!envReady) return -2;
+        Network network;
         try {
-            return Libv2ray.measureOutboundDelay(trimForSpeedtest(config), url);
+            network = PhysicalNetwork.forProbe(context);
+        } catch (Exception unavailable) {
+            return -2;
+        }
+        try {
+            String testConfig = trimForSpeedtest(config);
+            long ms = network == null ? Libv2ray.measureOutboundDelay(testConfig, url)
+                    : Libv2ray.measureOutboundDelayOnNetwork(testConfig, url,
+                        (transport, host, port) -> PhysicalNetwork.openSocket(context, network, transport, host, port));
+            return Objects.equals(network, PhysicalNetwork.forProbe(context)) ? ms : -2;
         } catch (Exception e) {
             Log.e(TAG, e.toString());
-            return -1L;
+            return network == null ? -1L : -2L;
         }
     }
 }

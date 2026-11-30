@@ -32,11 +32,7 @@ public class V2rayController {
                 AppConfigs.V2RAY_STATE = (AppConfigs.V2RAY_STATES) arg1.getExtras().getSerializable("STATE");
             }
         };
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, new IntentFilter("V2RAY_CONNECTION_INFO"), Context.RECEIVER_EXPORTED);
-        } else {
-            context.registerReceiver(receiver, new IntentFilter("V2RAY_CONNECTION_INFO"));
-        }
+        androidx.core.content.ContextCompat.registerReceiver(context, receiver, new IntentFilter(context.getPackageName() + ".V2RAY_CONNECTION_INFO"), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     public static void changeConnectionMode(final AppConfigs.V2RAY_CONNECTION_MODES connection_mode) {

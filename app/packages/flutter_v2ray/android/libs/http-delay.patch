@@ -37,10 +37,32 @@ index 0000000..607e753
 +	}
 +}
 diff --git a/libv2ray_main.go b/libv2ray_main.go
-index a04eaba..8884f9f 100644
+index a04eaba..0dde8bc 100644
 --- a/libv2ray_main.go
 +++ b/libv2ray_main.go
-@@ -261,12 +261,16 @@ func CheckVersionX() string {
+@@ -203,7 +203,11 @@ func InitV2Env(envPath string, key string) {
+ 	}
+ }
+ 
+-func MeasureOutboundDelay(ConfigureFileContent string, url string) (int64, error) {
++func MeasureOutboundDelay(config string, url string) (int64, error) {
++	return measureOutboundDelay(context.Background(), config, url)
++}
++
++func measureOutboundDelay(ctx context.Context, ConfigureFileContent string, url string) (int64, error) {
+ 	config, err := v2serial.LoadJSONConfig(strings.NewReader(ConfigureFileContent))
+ 	if err != nil {
+ 		return -1, err
+@@ -227,7 +231,7 @@ func MeasureOutboundDelay(ConfigureFileContent string, url string) (int64, error
+ 	}
+ 
+ 	inst.Start()
+-	delay, err := measureInstDelay(context.Background(), inst, url)
++	delay, err := measureInstDelay(ctx, inst, url)
+ 	inst.Close()
+ 	return delay, err
+ }
+@@ -261,12 +265,16 @@ func CheckVersionX() string {
  
  func measureInstDelay(ctx context.Context, inst *v2core.Instance, url string) (int64, error) {
  	if inst == nil {
@@ -59,7 +81,7 @@ index a04eaba..8884f9f 100644
  		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
  			dest, err := v2net.ParseDestination(fmt.Sprintf("%s:%s", network, addr))
  			if err != nil {
-@@ -276,26 +280,65 @@ func measureInstDelay(ctx context.Context, inst *v2core.Instance, url string) (i
+@@ -276,26 +284,65 @@ func measureInstDelay(ctx context.Context, inst *v2core.Instance, url string) (i
  		},
  	}
  
@@ -100,9 +122,7 @@ index a04eaba..8884f9f 100644
 +			lastErr = fmt.Errorf("failed to create HTTP request: %w", err)
 +			continue
 +		}
- 
--	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
--		return -1, fmt.Errorf("status != 20x: %s", resp.Status)
++
 +		start := time.Now()
 +		resp, err := client.Do(req)
 +		if err != nil {
@@ -112,7 +132,9 @@ index a04eaba..8884f9f 100644
 +
 +		_, err = io.Copy(io.Discard, resp.Body)
 +		resp.Body.Close()
-+
+ 
+-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
+-		return -1, fmt.Errorf("status != 20x: %s", resp.Status)
 +		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 +			lastErr = fmt.Errorf("invalid status: %s", resp.Status)
 +			continue
@@ -139,3 +161,138 @@ index a04eaba..8884f9f 100644
  }
  
  // This struct creates our own log writer without datatime stamp
+diff --git a/probe_network.go b/probe_network.go
+new file mode 100644
+index 0000000..49720f0
+--- /dev/null
++++ b/probe_network.go
+@@ -0,0 +1,63 @@
++package libv2ray
++
++import (
++	"context"
++	"fmt"
++	"net"
++	"os"
++	"sync"
++
++	vnet "github.com/xtls/xray-core/common/net"
++	"github.com/xtls/xray-core/transport/internet"
++)
++
++// ProbeSockets opens the outer connection on the Android network selected for
++// the probe. A successful descriptor transfers ownership to Go.
++type ProbeSockets interface {
++	OpenSocket(transport, host string, port int) (int, error)
++}
++
++type routeKey struct{}
++type probeDialer struct {
++	internet.DefaultSystemDialer
++	current ProbeSockets
++}
++
++func (d *probeDialer) Dial(ctx context.Context, src vnet.Address, dest vnet.Destination, options *internet.SocketConfig) (net.Conn, error) {
++	route, ok := ctx.Value(routeKey{}).(ProbeSockets)
++	if !ok {
++		// Some transports (e.g. gRPC reconnects) detach the caller context.
++		route = d.current
++	}
++	fd, err := route.OpenSocket(dest.Network.SystemString(), dest.Address.String(), int(dest.Port))
++	if err != nil {
++		return nil, err
++	}
++	if fd == -1 && !ok {
++		return d.DefaultSystemDialer.Dial(ctx, src, dest, options)
++	}
++	if fd < 0 {
++		return nil, fmt.Errorf("direct network unavailable")
++	}
++	file := os.NewFile(uintptr(fd), "probe socket")
++	defer file.Close()
++	if err := ctx.Err(); err != nil {
++		return nil, err
++	}
++	return net.FileConn(file)
++}
++
++var installProbeDialer sync.Once
++
++// InitProbeDialer is called only in the measurement process, before starting
++// concurrent tests. The VPN service has its own process and protected dialer.
++func InitProbeDialer(current ProbeSockets) {
++	installProbeDialer.Do(func() { internet.UseAlternativeSystemDialer(&probeDialer{current: current}) })
++}
++
++func MeasureOutboundDelayOnNetwork(config, url string, route ProbeSockets) (int64, error) {
++	if route == nil {
++		return -1, fmt.Errorf("missing probe network")
++	}
++	return measureOutboundDelay(context.WithValue(context.Background(), routeKey{}, route), config, url)
++}
+diff --git a/probe_network_test.go b/probe_network_test.go
+new file mode 100644
+index 0000000..4979ead
+--- /dev/null
++++ b/probe_network_test.go
+@@ -0,0 +1,60 @@
++package libv2ray
++
++import (
++	"errors"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"strconv"
++	"sync/atomic"
++	"syscall"
++	"testing"
++)
++
++// Return an independent descriptor just as ParcelFileDescriptor does.
++type testSockets func(string, string, int) (int, error)
++
++func (f testSockets) OpenSocket(network, host string, port int) (int, error) {
++	return f(network, host, port)
++}
++
++func TestNetworkScopedDelay(t *testing.T) {
++	var requests atomic.Int32
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		requests.Add(1)
++		w.WriteHeader(http.StatusNoContent)
++	}))
++	defer server.Close()
++	InitProbeDialer(testSockets(func(string, string, int) (int, error) { return -1, nil }))
++	const config = `{"outbounds":[{"protocol":"freedom","settings":{}}]}`
++	var scopedCalls atomic.Int32
++	route := testSockets(func(transport, host string, port int) (int, error) {
++		if host != "scope.invalid" || transport != "tcp" {
++			return -1, errors.New("unexpected destination")
++		}
++		scopedCalls.Add(1)
++		// The hostname deliberately exists only on the supplied network.
++		conn, err := net.Dial(transport, net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
++		if err != nil {
++			return -1, err
++		}
++		defer conn.Close()
++		f, err := conn.(*net.TCPConn).File()
++		if err != nil {
++			return -1, err
++		}
++		defer f.Close()
++		return syscall.Dup(int(f.Fd()))
++	})
++	url := "http://scope.invalid:" + strconv.Itoa(server.Listener.Addr().(*net.TCPAddr).Port)
++	if ms, err := MeasureOutboundDelayOnNetwork(config, url, route); err != nil || ms < 0 {
++		t.Fatalf("scoped delay: %d, %v", ms, err)
++	}
++	if requests.Load() != 2 || scopedCalls.Load() != 1 {
++		t.Fatalf("got %d requests on %d sockets", requests.Load(), scopedCalls.Load())
++	}
++	refuse := testSockets(func(string, string, int) (int, error) { return -1, errors.New("network blocked") })
++	if ms, err := MeasureOutboundDelayOnNetwork(config, server.URL, refuse); err == nil || ms >= 0 || requests.Load() != 2 {
++		t.Fatalf("refused route fell back: %d, %v, requests=%d", ms, err, requests.Load())
++	}
++}

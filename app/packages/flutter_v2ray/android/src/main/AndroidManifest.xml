@@ -35,12 +35,6 @@
                 android:value="true" />
         </service>
 
-        <receiver
-            android:name="com.github.blueboytm.flutter_v2ray.v2ray.V2rayReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="V2RAY_CONNECTION_INFO" />
-            </intent-filter>
-        </receiver>
+
     </application>
 </manifest>

@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:dio/dio.dart';
@@ -15,6 +16,7 @@ import 'security/integrity_provider.dart';
 import 'security/secure_config_client.dart';
 import 'security/vpn_manifest.dart';
 import 'services/ads_service.dart';
+import 'services/direct_api_adapter.dart';
 import 'services/app_update_service.dart';
 import 'services/app_failure.dart';
 import 'services/ping_service.dart';
@@ -64,6 +66,10 @@ Future<void> main() async {
   final dio = AppConfig.certPins.isEmpty
       ? Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl))
       : buildPinnedDio(baseUrl: AppConfig.apiBaseUrl, pinsSha256B64: AppConfig.certPins);
+
+  if (Platform.isAndroid) {
+    dio.httpClientAdapter = DirectApiAdapter(dio.httpClientAdapter, AppConfig.certPins);
+  }
 
   // بدون سقف زمانی، یک شبکه‌ی بی‌جواب کاربر را تا تایم‌اوت TCP سیستم‌عامل
   // روی صفحه‌ی اسپلش نگه می‌دارد (روی هر دو شاخه‌ی pinned و ساده اعمال می‌شود).

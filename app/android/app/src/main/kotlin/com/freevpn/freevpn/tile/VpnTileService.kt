@@ -161,15 +161,10 @@ class VpnTileService : TileService() {
                 render(safe)
             }
         }
-        val filter = IntentFilter("V2RAY_CONNECTION_INFO")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // رسیورِ خودِ پلاگین EXPORTED است؛ مالِ ما نباید باشد تا اپ دیگری
-            // نتواند با جعل این broadcast وضعیت تایل را دستکاری کند.
-            registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(r, filter)
-        }
+        val filter = IntentFilter("$packageName.V2RAY_CONNECTION_INFO")
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, r, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         heartbeat = r
     }
 

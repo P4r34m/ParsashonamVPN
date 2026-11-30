@@ -14,7 +14,7 @@ class ServerListScreen extends StatefulWidget {
 }
 
 class _ServerListScreenState extends State<ServerListScreen> {
-  Widget _silentHint(BuildContext context) => Padding(
+  Widget _silentHint(BuildContext context, String message) => Padding(
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
         child: Row(
           children: [
@@ -22,7 +22,7 @@ class _ServerListScreenState extends State<ServerListScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                const AppFailure(FailureKind.allServersSilent).message(S.of(context)),
+                message,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -51,6 +51,8 @@ class _ServerListScreenState extends State<ServerListScreen> {
     final servers = app.servers;
 
     final s = S.of(context);
+    final hint = app.directProbeUnavailable ? s.directProbeHint
+        : app.allServersSilent ? const AppFailure(FailureKind.allServersSilent).message(s) : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -91,11 +93,11 @@ class _ServerListScreenState extends State<ServerListScreen> {
               ])
             : ListView.builder(
                 padding: const EdgeInsets.all(8),
-                itemCount: servers.length + (app.allServersSilent ? 1 : 0),
+                itemCount: servers.length + (hint != null ? 1 : 0),
                 itemBuilder: (context, index) {
                   // همه بی‌پاسخ: راهنمای درون‌خطی بالای فهرست، نه snackbar
-                  if (app.allServersSilent) {
-                    if (index == 0) return _silentHint(context);
+                  if (hint != null) {
+                    if (index == 0) return _silentHint(context, hint);
                     index--;
                   }
                   final s = servers[index];
