@@ -289,6 +289,18 @@ class S {
 
   // ------------------------------------------------------------------ فارسی
 
+  String get updateDownloadInfo => this == S.fa
+      ? 'نسخهٔ تازه را همین‌جا دانلود کن. بعد از دانلود، اندروید برای نصب از تو تأیید می‌خواهد.'
+      : 'Download the update here. When it’s ready, Android will ask you to confirm installation.';
+  String get updateLater => this == S.fa ? 'بعداً' : 'Later';
+  String get updateShort => this == S.fa ? 'آپدیت' : 'Update';
+  String updateTitle(String? version) {
+    if (version == null || version.isEmpty) return updateAvailable;
+    if (this != S.fa) return 'Version $version is ready';
+    final number = version.replaceAllMapped(RegExp(r'[0-9]'), (m) => _faDigits(int.parse(m[0]!)));
+    return 'نسخهٔ $number آماده است';
+  }
+
   static final S fa = S(
     connected: 'متصل',
     connecting: 'در حال اتصال…',
@@ -302,7 +314,7 @@ class S {
     chooseServer: 'انتخاب سرور',
     autoFastest: 'انتخاب خودکار سریع‌ترین',
     pingTest: 'تست پینگ',
-    directProbeHint: 'تست مستقیم کامل نشد. وای‌فای یا دیتای گوشی را بررسی کن. اگر VPN دیگری روشن است، این اپ را در تنظیمات آن از تونل خارج کن و دوباره تست بگیر.',
+    directProbeHint: 'تست روی اینترنت مستقیم گوشی هنوز کامل نشده است.',
     noServers: 'سروری موجود نیست',
     settingsTitle: 'تنظیمات و درباره',
     version: 'نسخه',
@@ -319,10 +331,10 @@ class S {
     diagnostics: 'گزارش عیب‌یابی',
     copyReport: 'کپی گزارش',
     reportCopied: 'گزارش کپی شد',
-    directUnavailable: 'ارتباط مستقیم برقرار نشد. وای‌فای یا دیتای گوشی را بررسی کن. اگر VPN دیگری روشن است، این اپ را در تنظیمات آن مستثنا کن.',
+    directUnavailable: 'فعلاً مسیر مستقیم وای‌فای یا دیتای گوشی در دسترس نیست.',
     languageSystem: 'زبان سیستم',
-    updateAvailable: 'نسخه‌ی جدیدی موجود است',
-    updateRequired: 'برای ادامه باید اپ را بروزرسانی کنید.',
+    updateAvailable: 'نسخهٔ جدید آماده است',
+    updateRequired: 'برای ادامه، آخرین نسخه را همین‌جا دانلود و نصب کن.',
     updateAction: 'بروزرسانی',
     retry: 'تلاش مجدد',
     maintenanceTitle: 'در حال به‌روزرسانی سرویس',
@@ -443,7 +455,7 @@ class S {
     chooseServer: 'Choose a server',
     autoFastest: 'Automatically picks the fastest',
     pingTest: 'Test ping',
-    directProbeHint: 'Direct testing could not finish. Check Wi-Fi or mobile data. If another VPN is active, exclude this app in its settings and try again.',
+    directProbeHint: 'The test on your direct internet connection hasn’t finished.',
     noServers: 'No servers available',
     settingsTitle: 'Settings & about',
     version: 'Version',
@@ -460,10 +472,10 @@ class S {
     diagnostics: 'Diagnostic log',
     copyReport: 'Copy report',
     reportCopied: 'Report copied',
-    directUnavailable: 'Direct connection failed. Check Wi-Fi or mobile data. If another VPN is on, exclude this app in its settings.',
+    directUnavailable: 'A direct Wi-Fi or mobile data connection is currently unavailable.',
     languageSystem: 'System language',
-    updateAvailable: 'A new version is available',
-    updateRequired: 'You must update the app to continue.',
+    updateAvailable: 'An update is ready',
+    updateRequired: 'Download and install the latest version here to continue.',
     updateAction: 'Update',
     retry: 'Try again',
     maintenanceTitle: 'Service under maintenance',

@@ -72,7 +72,7 @@ class DiagnosticLog extends ChangeNotifier {
     final ids = res?.headers['x-request-id'];
     final id = ids?.firstOrNull;
     final route = req.extra['route'];
-    final safeRoute = const {'physical', 'system', 'selecting'}.contains(route) ? route : 'system';
+    final safeRoute = const {'physical', 'wifi', 'mobile', 'system', 'selecting'}.contains(route) ? route : 'system';
     _add([
       path, 'route=$safeRoute', if (res != null) 'http=${res.statusCode}',
       if (failure != null) failure.code,

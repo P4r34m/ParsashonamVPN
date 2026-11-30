@@ -6,7 +6,7 @@ import '../services/app_update_service.dart';
 import '../services/settings_service.dart';
 import '../state/app_state.dart';
 import 'home_screen.dart';
-import 'widgets/app_update_button.dart';
+import 'widgets/update_notice.dart';
 import 'widgets/splash_logo.dart';
 
 /// بر اساس وضعیت AppState صفحه‌ی مناسب را نشان می‌دهد.
@@ -34,21 +34,7 @@ class _RootGateState extends State<RootGate> {
     _offeredVersion = version;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || app.forceUpdate || app.maintenance) return;
-      showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(S.of(context).updateAvailable),
-          content: AppUpdateButton(key: ValueKey(url), url: url!),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(Localizations.localeOf(context).languageCode == 'fa'
-                  ? 'بعداً'
-                  : 'Later'),
-            ),
-          ],
-        ),
-      );
+      openUpdateDialog(context, url!, version: version);
     });
   }
 
@@ -67,7 +53,7 @@ class _RootGateState extends State<RootGate> {
         },
       );
     }
-    if (app.forceUpdate) return _Update(url: app.settings.updateUrl);
+    if (app.forceUpdate) return _Update(url: app.settings.updateUrl, version: app.settings.latestVersion);
     if (app.maintenance) {
       return _Maintenance(message: app.settings.maintenanceMessage);
     }
@@ -113,46 +99,17 @@ class _Splash extends StatelessWidget {
 }
 
 class _Update extends StatelessWidget {
-  const _Update({this.url});
+  const _Update({required this.url, required this.version});
   final String? url;
+  final String version;
+
   @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.system_update,
-                  size: 72, color: Color(0xFF3B82F6)),
-              const SizedBox(height: 16),
-              Text(s.updateAvailable, style: const TextStyle(fontSize: 20)),
-              const SizedBox(height: 8),
-              Text(s.updateRequired, textAlign: TextAlign.center),
-              const SizedBox(height: 24),
-              if (AppUpdateService.canDownload(url))
-                AppUpdateButton(key: ValueKey(url), url: url!)
-              else
-                Text(
-                  Localizations.localeOf(context).languageCode == 'fa'
-                      ? 'لینک دانلود نسخه در دسترس نیست.'
-                      : 'The update download link is unavailable.',
-                  textAlign: TextAlign.center,
-                ),
-              const SizedBox(height: 8),
-              // همیشه راه خروج بده تا صفحه dead-end نشود
-              TextButton(
-                onPressed: () => context.read<AppState>().bootstrap(),
-                child: Text(s.retry),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: UpdateNotice(
+      version: version, url: AppUpdateService.canDownload(url) ? url : null,
+      onRetry: () => context.read<AppState>().bootstrap(),
+    ))),
+  );
 }
 
 class _Maintenance extends StatelessWidget {

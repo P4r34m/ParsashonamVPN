@@ -2,6 +2,9 @@ package com.freevpn.freevpn
 
 import android.content.Context
 import android.net.Network
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.SystemClock
 import android.util.Base64
 import com.github.blueboytm.flutter_v2ray.v2ray.utils.PhysicalNetwork
 import io.flutter.plugin.common.BinaryMessenger
@@ -53,9 +56,59 @@ private fun requestOnNetwork(app: Context, network: Network, call: MethodCall,
     val request = builder.method(call.argument<String>("method")!!, body).build()
     client.newCall(request).execute().use { response ->
         PhysicalNetwork.markWorking(network)
-        return mapOf("status" to response.code, "headers" to response.headers.toMultimap(),
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.getNetworkCapabilities(network)
+        val transport = when {
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "mobile"
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+            else -> "physical"
+        }
+        return mapOf("route" to transport, "status" to response.code, "headers" to response.headers.toMultimap(),
             "body" to (response.body?.bytes() ?: ByteArray(0)))
     }
+}
+
+private fun directRequest(app: Context, call: MethodCall): Map<String, Any> {
+    val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val candidates = PhysicalNetwork.candidates(app)
+    val direct = candidates ?: listOfNotNull(cm.activeNetwork).filter {
+        cm.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true
+    }
+    var sent = false
+    var failure = IOException("Direct route unavailable")
+    fun attempt(network: Network): Map<String, Any>? {
+        return try {
+            requestOnNetwork(app, network, call) {
+                if (sent) throw java.net.ProtocolException("Request already dispatched")
+                sent = true
+            }
+        } catch (e: IOException) {
+            if (sent || e is SSLException) throw e
+            failure = e
+            null
+        }
+    }
+    for (network in direct) attempt(network)?.let { return it }
+    if (candidates != null || direct.isEmpty()) {
+        val deadline = SystemClock.elapsedRealtime() + 10000
+        for (transport in listOf(NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.TRANSPORT_WIFI)) {
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (remaining <= 0) break
+            val routes = try {
+                PhysicalNetwork.requestTransport(app, transport, minOf(remaining, 5000))
+            } catch (e: IOException) {
+                continue
+            }
+            routes.use { lease ->
+                val response = attempt(lease.networks.first())
+                if (response != null) {
+                    lease.keepForStartup()
+                    return response
+                }
+            }
+        }
+    }
+    throw failure
 }
 
 fun Context.registerDirectApi(messenger: BinaryMessenger) {
@@ -65,24 +118,7 @@ fun Context.registerDirectApi(messenger: BinaryMessenger) {
         .setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
-                    "request" -> PhysicalNetwork.acquire(app, true).use { routes ->
-                        var lastFailure = IOException("Direct network unavailable")
-                        var sent = false
-                        for (network in routes.networks) {
-                            try {
-                                val response = requestOnNetwork(app, network, call) {
-                                    if (sent) throw java.net.ProtocolException("Request already dispatched")
-                                    sent = true
-                                }
-                                result.success(response)
-                                return@setMethodCallHandler
-                            } catch (e: IOException) {
-                                if (sent || e is SSLException) throw e
-                                lastFailure = e
-                            }
-                        }
-                        throw lastFailure
-                    }
+                    "request" -> result.success(directRequest(app, call))
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {

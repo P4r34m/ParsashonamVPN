@@ -28,6 +28,8 @@ class DirectApiAdapter implements HttpClientAdapter {
         'receiveTimeout': options.receiveTimeout?.inMilliseconds ?? 12000,
         'pins': pins,
       }))!;
+      final route = response['route'];
+      if (route == 'wifi' || route == 'mobile') options.extra['route'] = route;
       final headers = (response['headers'] as Map).map((k, v) =>
           MapEntry(k.toString().toLowerCase(), (v as List).cast<String>()));
       return ResponseBody.fromBytes(response['body'] as Uint8List, response['status'] as int, headers: headers);

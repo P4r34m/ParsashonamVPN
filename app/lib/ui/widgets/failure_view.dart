@@ -4,19 +4,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import '../../l10n/strings.dart';
 import '../../services/app_failure.dart';
 import '../../services/app_update_service.dart';
-import 'app_update_button.dart';
+export 'update_notice.dart' show openUpdateDialog;
 import '../../theme.dart';
-
-Future<void> openUpdateDialog(BuildContext context, String url) async {
-  if (!AppUpdateService.canDownload(url)) return;
-  await showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(S.of(context).updateAvailable),
-      content: AppUpdateButton(url: url),
-    ),
-  );
-}
 
 IconData _iconFor(AppFailure f) => switch (f.kind) {
       FailureKind.offline || FailureKind.hostNotFound => Icons.wifi_off_rounded,

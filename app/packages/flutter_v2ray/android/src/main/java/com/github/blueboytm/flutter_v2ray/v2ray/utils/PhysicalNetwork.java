@@ -24,6 +24,8 @@ import java.util.List;
 public final class PhysicalNetwork {
     private PhysicalNetwork() {}
     private static volatile Network lastWorking;
+    private static final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Runnable releaseWarmRoute;
 
     public static void markWorking(Network network) {
         lastWorking = network;
@@ -43,12 +45,14 @@ public final class PhysicalNetwork {
         ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         Network active = cm.getActiveNetwork();
         NetworkCapabilities current = cm.getNetworkCapabilities(active);
-        if (current == null) throw new IOException("No default network");
-        if (!current.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return null;
+        if (current != null && current.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                && !current.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return null;
         List<Network> result = new ArrayList<>();
         java.util.Map<Network, Integer> scores = new java.util.HashMap<>();
         Network preferred = lastWorking;
-        for (Network network : cm.getAllNetworks()) {
+        List<Network> visible = new ArrayList<>(java.util.Arrays.asList(cm.getAllNetworks()));
+        if (preferred != null && !visible.contains(preferred)) visible.add(preferred);
+        for (Network network : visible) {
             NetworkCapabilities caps = cm.getNetworkCapabilities(network);
             if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
                     || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
@@ -69,13 +73,36 @@ public final class PhysicalNetwork {
     public static final class Routes implements AutoCloseable {
         public final List<Network> networks;
         private final ConnectivityManager manager;
-        private final ConnectivityManager.NetworkCallback callback;
+        private ConnectivityManager.NetworkCallback callback;
 
         private Routes(List<Network> networks, ConnectivityManager manager,
                        ConnectivityManager.NetworkCallback callback) {
             this.networks = networks;
             this.manager = manager;
             this.callback = callback;
+        }
+
+        /** Keep an explicitly requested radio online between startup API calls and delay tests. */
+        public void keepForStartup() {
+            if (callback == null) return;
+            synchronized (PhysicalNetwork.class) {
+                if (releaseWarmRoute != null) {
+                    handler.removeCallbacks(releaseWarmRoute);
+                    releaseWarmRoute.run();
+                }
+                ConnectivityManager.NetworkCallback held = callback;
+                callback = null;
+                releaseWarmRoute = new Runnable() {
+                    @Override public void run() {
+                        synchronized (PhysicalNetwork.class) {
+                            if (releaseWarmRoute != this) return;
+                            releaseWarmRoute = null;
+                            manager.unregisterNetworkCallback(held);
+                        }
+                    }
+                };
+                handler.postDelayed(releaseWarmRoute, 30000);
+            }
         }
 
         @Override public void close() {
@@ -97,22 +124,35 @@ public final class PhysicalNetwork {
         }
         if (networks == null || !networks.isEmpty()) return new Routes(networks, cm, null);
 
+        try {
+            return requestTransport(context, NetworkCapabilities.TRANSPORT_CELLULAR, 3500);
+        } catch (IOException unavailable) {
+            return requestTransport(context, NetworkCapabilities.TRANSPORT_WIFI, 3500);
+        }
+    }
+
+    /** Explicitly request a transport: passive enumeration can show a dormant
+     * bearer even when Android can bring up a different usable one on demand. */
+    public static Routes requestTransport(Context context, int transport, long waitMs) throws IOException {
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         CountDownLatch ready = new CountDownLatch(1);
         Network[] selected = new Network[1];
         ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onUnavailable() { ready.countDown(); }
             @Override public void onAvailable(Network network) {
                 selected[0] = network;
                 ready.countDown();
             }
         };
         NetworkRequest request = new NetworkRequest.Builder()
+                .addTransportType(transport)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED).build();
         cm.requestNetwork(request, callback);
         boolean acquired = false;
         try {
-            if (!ready.await(2, TimeUnit.SECONDS)) throw new IOException("No physical network");
+            if (!ready.await(waitMs, TimeUnit.MILLISECONDS) || selected[0] == null) throw new IOException("No physical network");
             acquired = true;
             return new Routes(Collections.singletonList(selected[0]), cm, callback);
         } catch (InterruptedException e) {
@@ -134,7 +174,8 @@ public final class PhysicalNetwork {
             // stacked CLAT interface and may be absent from getLinkAddresses().
             String base = links.getInterfaceName();
             NetworkInterface iface = NetworkInterface.getByInetAddress(local);
-            if (base != null && iface != null && ("v4-" + base).equals(iface.getName())) return;
+            if (base != null && iface != null &&
+                    (base.equals(iface.getName()) || ("v4-" + base).equals(iface.getName()))) return;
         }
         throw new IOException("Socket is not using the selected network");
     }

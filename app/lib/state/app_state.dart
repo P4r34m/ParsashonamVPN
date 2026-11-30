@@ -242,12 +242,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _lifecycle = state;
     if (state == AppLifecycleState.resumed) {
       unawaited(handleTileAction());
+      if (!loading) {
+        unawaited(_refreshRemoteSettings());
+        final failure = staleReason ?? loadFailure;
+        if (failure != null) _retryDirectIfNeeded(failure);
+      }
       if (!loading && !forceUpdate && !maintenance) {
         unawaited(refreshQuota());
         _startQuotaPolling();
         if (!isConnected) _retestIfStale();
       }
     } else if (_inBackground) {
+      _directRetry?.cancel();
+      _directRetry = null;
+      _retryStep = 0;
       // در پس‌زمینه نظرسنجیِ امضاشده‌ی سهمیه نه
       _stopQuotaPolling();
     }
@@ -309,6 +317,35 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
     // Check for a required update before opening the home screen.
     await _bootstrapNetwork();
+  }
+
+  Timer? _directRetry;
+  int _retryStep = 0;
+
+  void _retryDirectIfNeeded(AppFailure reason) {
+    final networkFailure = reason.kind == FailureKind.directUnavailable || reason.isNetwork && reason.status == null;
+    if (!networkFailure || _inBackground || _directRetry != null || _retryStep >= 3) {
+      return;
+    }
+    final delay = [3, 10, 30][_retryStep++];
+    _directRetry = Timer(Duration(seconds: delay), () async {
+      _directRetry = null;
+      if (_inBackground || forceUpdate || maintenance) return;
+      await reloadConfigs();
+      if (!configsStale && loadFailure == null) {
+        await refreshQuota();
+        await _refreshRemoteSettings();
+      }
+    });
+  }
+
+  Future<void> _refreshRemoteSettings() async {
+    try {
+      _applySettings(await settingsService.fetch());
+      notifyListeners();
+    } catch (_) {
+      // Keep the cached settings while connectivity recovers.
+    }
   }
 
   void _applySettings(RemoteSettings s) {
@@ -422,6 +459,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final fresh = await configClient.fetchConfigs(fresh: bypassCache);
       DiagnosticLog.instance.configs(configClient.lastSource, fresh.length, fresh.where((s) => s.isPublic).length);
+      _directRetry?.cancel();
+      _directRetry = null;
+      _retryStep = 0;
       servers = fresh;
       configsStale = false;
       staleReason = null;
@@ -442,6 +482,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (e) {
       final f = await _failureOf(e);
       DiagnosticLog.instance.configFailure(f, _blocks(f.kind) ? 0 : servers.length);
+      _retryDirectIfNeeded(f);
       debugPrint('[configs] $f');
       if (_blocks(f.kind)) {
         // تصمیمِ قطعیِ پنل، نه قطعی: فهرستِ قبلی (و کشِ آن و سرورِ ذخیره‌ی تایل) باید
@@ -1007,6 +1048,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _stopConnectedPing();
     vpn.state.removeListener(_onConn);
     vpn.raw.removeListener(_onConn);
+    _directRetry?.cancel();
     noticeTick.dispose();
     _stopQuotaPolling();
     super.dispose();

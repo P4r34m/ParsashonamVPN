@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
-import '../../l10n/strings.dart';
 import '../../services/app_update_service.dart';
 
 class AppUpdateButton extends StatefulWidget {
@@ -66,13 +65,16 @@ class _AppUpdateButtonState extends State<AppUpdateButton> {
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FilledButton.icon(
           onPressed: _busy ? null : _update,
           icon: Icon(_ready ? Icons.system_update : Icons.download),
-          label: Text(_ready
+          label: Text(_busy && !_ready
+              ? (persian ? 'در حال دانلود…' : 'Downloading…')
+              : _ready
               ? (persian ? 'نصب' : 'Install')
-              : S.of(context).updateAction),
+              : (persian ? 'دانلود به‌روزرسانی' : 'Download update')),
         ),
         if (_busy) ...[
           const SizedBox(height: 8),

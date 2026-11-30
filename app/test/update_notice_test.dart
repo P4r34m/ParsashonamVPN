@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:freevpn/l10n/strings.dart';
+import 'package:freevpn/ui/widgets/update_notice.dart';
+
+void main() {
+  for (final lang in ['fa', 'en']) {
+    testWidgets('update can be reopened after Later ($lang)', (tester) async {
+      final s = lang == 'fa' ? S.fa : S.en;
+      await tester.pumpWidget(MaterialApp(
+        locale: Locale(lang),
+        supportedLocales: AppStringsDelegate.supportedLocales,
+        localizationsDelegates: const [
+          AppStringsDelegate(), GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Builder(builder: (context) => Scaffold(
+          appBar: AppBar(leadingWidth: 88, leading: UpdateAppBarButton(onPressed: () =>
+            showDialog<void>(context: context, builder: (dialog) => Dialog(
+              child: UpdateNotice(version: '1.0.7', url: 'https://example.test/app.apk',
+                  onLater: () => Navigator.pop(dialog)),
+            )),
+          )),
+        )),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(s.updateShort));
+      await tester.pumpAndSettle();
+      expect(find.text(s.updateTitle('1.0.7')), findsOneWidget);
+      expect(find.text(s.updateDownloadInfo), findsOneWidget);
+      await tester.tap(find.text(s.updateLater));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      await tester.tap(find.text(s.updateShort));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateNotice), findsOneWidget);
+    });
+  }
+}

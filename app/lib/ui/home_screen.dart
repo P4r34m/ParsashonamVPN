@@ -5,6 +5,9 @@ import '../l10n/strings.dart';
 import '../services/app_failure.dart';
 import '../services/vpn_connection_service.dart';
 import '../state/app_state.dart';
+import '../services/app_update_service.dart';
+import '../services/settings_service.dart';
+import 'widgets/update_notice.dart' show UpdateAppBarButton;
 import 'server_list_screen.dart';
 import 'settings_screen.dart';
 import 'widgets/banner_ad_widget.dart';
@@ -22,9 +25,15 @@ class HomeScreen extends StatelessWidget {
 
     // snackbarها در FailureNotices (زیر MaterialApp.builder) ساخته می‌شوند، نه اینجا.
 
+    final updateUrl = app.settings.updateUrl;
+    final showUpdate = SettingsService.hasUpdate(app.appVersion, app.settings.latestVersion)
+        && AppUpdateService.canDownload(updateUrl);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Parsashonam'),
+        leadingWidth: showUpdate ? 88 : null,
+        leading: showUpdate ? UpdateAppBarButton(onPressed: () =>
+          openUpdateDialog(context, updateUrl!, version: app.settings.latestVersion)) : null,
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),

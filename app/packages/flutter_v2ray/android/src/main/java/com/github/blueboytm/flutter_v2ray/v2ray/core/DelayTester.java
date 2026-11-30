@@ -98,6 +98,10 @@ public final class DelayTester {
             long ms = network == null ? Libv2ray.measureOutboundDelay(testConfig, url)
                     : Libv2ray.measureOutboundDelayOnNetwork(testConfig, url,
                         (transport, host, port) -> PhysicalNetwork.openSocket(context, selected, transport, host, port));
+            if (ms >= 0 && network != null) {
+                PhysicalNetwork.markWorking(network);
+                routes.keepForStartup();
+            }
             List<Network> current = PhysicalNetwork.candidates(context);
             return (network == null ? current == null : current != null && current.contains(network)) ? ms : -2;
         } catch (Exception e) {
