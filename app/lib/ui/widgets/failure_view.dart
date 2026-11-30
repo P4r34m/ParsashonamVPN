@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../../l10n/strings.dart';
@@ -97,7 +98,7 @@ class StartupFailureApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      onGenerateTitle: (context) => S.of(context).appName,
+      title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       supportedLocales: AppStringsDelegate.supportedLocales,

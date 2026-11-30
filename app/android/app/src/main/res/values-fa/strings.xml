@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- نام برند در هر دو زبان یکی است -->
-    <string name="app_name">پارسشونم وی پی ان</string>
-
-    <string name="qs_tile_label">پارسشونم وی پی ان</string>
     <string name="qs_state_off">خاموش</string>
     <string name="qs_state_connecting">در حال اتصال…</string>
     <string name="qs_disconnect">قطع اتصال</string>

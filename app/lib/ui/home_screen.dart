@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
@@ -30,7 +31,7 @@ class HomeScreen extends StatelessWidget {
         && AppUpdateService.canDownload(updateUrl);
     return Scaffold(
       appBar: AppBar(
-        title: FittedBox(fit: BoxFit.scaleDown, child: Text(S.of(context).appName)),
+        title: const FittedBox(fit: BoxFit.scaleDown, child: Text(AppConfig.appName)),
         leadingWidth: showUpdate ? 88 : null,
         leading: showUpdate ? UpdateAppBarButton(onPressed: () =>
           openUpdateDialog(context, updateUrl!, version: app.settings.latestVersion)) : null,

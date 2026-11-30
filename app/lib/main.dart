@@ -129,7 +129,7 @@ class _FreeVpnAppState extends State<FreeVpnApp> {
     final locale = context.select<AppState, Locale?>((a) => a.locale);
 
     return MaterialApp(
-      onGenerateTitle: (context) => S.of(context).appName,
+      title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       locale: locale,

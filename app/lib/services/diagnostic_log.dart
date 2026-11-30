@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:flutter/services.dart';
 
+import '../config.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -95,7 +96,7 @@ class DiagnosticLog extends ChangeNotifier {
   }
 
   String report(String version, {String tunnel = '', SupportLogLevel? level}) =>
-      ['Parsashonam $version', for (final e in events(tunnel: tunnel))
+      ['${AppConfig.appName} $version', for (final e in events(tunnel: tunnel))
         if (level == null || e.level == level) e.line].join('\n');
 
   Future<void> restore() async {

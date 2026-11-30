@@ -1,5 +1,7 @@
 /// پیکربندی اپ. با --dart-define قابل تغییر بدون تغییر کد.
 class AppConfig {
+  static const appName = 'Parsashonam VPN';
+
   /// آدرس API. برای امولاتور اندروید، هاست = 10.0.2.2
   ///   flutter run --dart-define=API_BASE_URL=https://api.example.com
   static const apiBaseUrl =

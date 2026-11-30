@@ -316,7 +316,6 @@ class S {
   String get updateDownloadInfo => this == S.fa
       ? 'برای دانلود نسخهٔ جدید، دکمهٔ زیر را بزنید.\nپس از دانلود، نصب را تأیید کنید.'
       : 'Tap the button below to download the update.\nAfter downloading, confirm installation.';
-  String get appName => this == S.fa ? 'پارسشونم وی پی ان' : 'Parsashonam VPN';
   String get supportTitle => this == S.fa ? 'گزارش مشکل' : 'Report a problem';
   String get supportTeam => this == S.fa ? 'پشتیبانی' : 'Support';
   String get supportYou => this == S.fa ? 'شما' : 'You';
