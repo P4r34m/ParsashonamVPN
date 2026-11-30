@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Models\SupportConversation;
+use BackedEnum;
+use Filament\Facades\Filament;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
+use Livewire\WithPagination;
+
+class SupportInbox extends Page
+{
+    use WithPagination;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
+
+    protected static ?string $title = 'پیام‌های پشتیبانی';
+
+    protected string $view = 'filament.pages.support-inbox';
+
+    #[Locked]
+    public ?int $conversationId = null;
+
+    #[Locked]
+    public ?int $beforeId = null;
+
+    #[Locked]
+    public string $replyKey = '';
+
+    public string $reply = '';
+
+    public static function canAccess(): bool
+    {
+        return Filament::auth()->user()?->canAccessPanel(Filament::getCurrentOrDefaultPanel()) === true;
+    }
+
+    public function openConversation(int $id): void
+    {
+        SupportConversation::query()->has('messages')->findOrFail($id);
+        if ($this->conversationId === $id) {
+            return;
+        }
+
+        $this->conversationId = $id;
+        $this->beforeId = null;
+        $this->reply = '';
+        $this->replyKey = (string) Str::uuid();
+        $this->resetValidation();
+    }
+
+    public function closeConversation(): void
+    {
+        $this->conversationId = null;
+        $this->reply = '';
+        $this->resetValidation();
+    }
+
+    public function older(int $beforeId): void
+    {
+        $this->beforeId = max(1, $beforeId);
+    }
+
+    public function latest(): void
+    {
+        $this->beforeId = null;
+    }
+
+    public function sendReply(int $conversationId, string $replyKey): void
+    {
+        // A delayed submit from a previous thread or composer must never send a draft to a different user.
+        if ($conversationId !== $this->conversationId || $replyKey !== $this->replyKey) {
+            return;
+        }
+
+        $this->reply = trim($this->reply);
+        $this->validate(['reply' => ['required', 'string', 'max:3000', 'not_regex:/[\x00-\x08\x0B\x0C\x0E-\x1F]/u']], [
+            'reply.required' => 'متن پاسخ را بنویسید.',
+            'reply.max' => 'پاسخ می‌تواند تا ۳۰۰۰ نویسه باشد.',
+            'reply.not_regex' => 'متن پاسخ نویسهٔ نامعتبر دارد.',
+        ]);
+
+        SupportConversation::findOrFail($conversationId)->addMessage('support', [
+            'client_id' => $replyKey,
+            'text' => $this->reply,
+        ]);
+
+        $this->reply = '';
+        $this->replyKey = (string) Str::uuid();
+        $this->latest();
+    }
+
+    protected function getViewData(): array
+    {
+        $threads = SupportConversation::query()->has('messages')
+            ->withMax('messages', 'id')
+            ->with(['messages' => fn ($query) => $query->latest('id')->limit(1)])
+            ->orderByDesc('messages_max_id')
+            ->simplePaginate(12, pageName: 'threads');
+
+        $selected = $this->conversationId ? SupportConversation::find($this->conversationId) : null;
+
+        return [
+            'threads' => $threads,
+            'selected' => $selected,
+            'history' => $selected?->history($this->beforeId ? ['before_id' => $this->beforeId] : []),
+        ];
+    }
+}

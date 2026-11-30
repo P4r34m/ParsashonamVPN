@@ -316,6 +316,18 @@ class S {
   String get updateDownloadInfo => this == S.fa
       ? 'برای دانلود نسخهٔ جدید، دکمهٔ زیر را بزنید.\nپس از دانلود، نصب را تأیید کنید.'
       : 'Tap the button below to download the update.\nAfter downloading, confirm installation.';
+  String get appName => this == S.fa ? 'پارسشونم وی پی ان' : 'Parsashonam VPN';
+  String get supportTitle => this == S.fa ? 'گزارش مشکل' : 'Report a problem';
+  String get supportTeam => this == S.fa ? 'پشتیبانی' : 'Support';
+  String get supportYou => this == S.fa ? 'شما' : 'You';
+  String get supportEmpty => this == S.fa ? 'مشکلتان را بنویسید. پاسخ پشتیبانی را همین‌جا می‌بینید.' : 'Describe the problem. Replies from support appear here.';
+  String get supportHint => this == S.fa ? 'پیام شما…' : 'Your message…';
+  String get supportSend => this == S.fa ? 'ارسال پیام' : 'Send message';
+  String get supportOlder => this == S.fa ? 'نمایش پیام‌های قبلی' : 'Show earlier messages';
+  String get supportInvalid => this == S.fa ? 'پیام باید متن ساده و حداکثر ۳۰۰۰ نویسه باشد.' : 'Use plain text, up to 3,000 characters.';
+  String get supportUnsent => this == S.fa ? 'ارسال تأیید نشد' : 'Delivery unconfirmed';
+  String get supportLoadError => this == S.fa ? 'تاریخچه به‌روز نشد.' : 'Could not refresh the conversation.';
+  String get supportSaveError => this == S.fa ? 'پیام روی گوشی ذخیره نشد. دوباره تلاش کنید.' : 'Could not save your message. Please try again.';
   String get entryBannerTitle => this == S.fa ? 'پیام هنگام ورود' : 'Announcement';
   String get imageLoadFailed => this == S.fa ? 'عکس بارگیری نشد.' : 'Image could not be loaded.';
   String get announcementImage => this == S.fa ? 'تصویر اطلاعیه' : 'Announcement image';

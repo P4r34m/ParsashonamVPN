@@ -5,6 +5,7 @@ import '../l10n/strings.dart';
 import '../services/tile_bridge.dart';
 import '../state/app_state.dart';
 import 'diagnostic_screen.dart';
+import 'support_chat_screen.dart';
 import 'widgets/share_app.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -100,6 +101,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
               );
             },
+          ),
+          ListTile(
+            leading: const Icon(Icons.forum_outlined),
+            title: Text(t.supportTitle),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => SupportChatScreen(chat: app.supportChat),
+            )),
           ),
           ListTile(
             leading: const Icon(Icons.receipt_long),

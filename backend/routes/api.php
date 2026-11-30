@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\EnrollController;
 use App\Http\Controllers\Api\QuotaController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\UsageController;
+use App\Http\Controllers\Api\SupportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -38,6 +39,8 @@ Route::prefix('v1')->middleware('throttle:600,1,v1')->group(function () {
     // دریافت کانفیگ‌ها (هر اجرا) — مسیر داغ، پاکت double-DH
     Route::post('configs', ConfigController::class);
     Route::post('usage', UsageController::class);
+    Route::post('support/history', [SupportController::class, 'history']);
+    Route::post('support/send', [SupportController::class, 'send']);
 
     // وضعیت سهمیه و sub_version — اپ مرتب می‌پرسد؛ سبک و بدون کانفیگ
     Route::post('quota', QuotaController::class);

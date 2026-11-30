@@ -30,7 +30,7 @@ class HomeScreen extends StatelessWidget {
         && AppUpdateService.canDownload(updateUrl);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Parsashonam'),
+        title: FittedBox(fit: BoxFit.scaleDown, child: Text(S.of(context).appName)),
         leadingWidth: showUpdate ? 88 : null,
         leading: showUpdate ? UpdateAppBarButton(onPressed: () =>
           openUpdateDialog(context, updateUrl!, version: app.settings.latestVersion)) : null,

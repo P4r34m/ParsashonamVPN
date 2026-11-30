@@ -175,6 +175,33 @@ class SecureConfigClient {
     throw const ConfigProtocolException(ProtocolFault.notOurs, detail: 'missing "ticket"');
   }
 
+  Future<String> supportDevice() async => await _readDeviceId() ?? await _enroll();
+
+  Future<Map<String, dynamic>> supportHistory(String deviceId, {int? after, int? before}) =>
+      _supportRequest('/api/v1/support/history', deviceId, {
+        if (after != null) 'after_id': after,
+        if (before != null) 'before_id': before,
+      });
+
+  Future<Map<String, dynamic>> sendSupport(String deviceId, String id, String text) =>
+      _supportRequest('/api/v1/support/send', deviceId, {'client_id': id, 'text': text});
+
+  Future<Map<String, dynamic>> _supportRequest(
+    String path, String deviceId, Map<String, Object> fields,
+  ) async {
+    try {
+      return await _signedDeviceJson(path, deviceId, fields);
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 401 ||
+          AppFailure.apiErrorCode(error.response) != 'needs_reattest') {
+        rethrow;
+      }
+      // Renew only the same identity. A draft belongs to its original chat.
+      if (await _enroll() != deviceId) rethrow;
+      return _signedDeviceJson(path, deviceId, fields);
+    }
+  }
+
   /// Reuses the enrolled device key. Reporting never enrolls a device on its own.
   Future<bool> reportUsage(List<Map<String, int>> buckets) async {
     final result = await _signedJson('/api/v1/usage', {
@@ -187,6 +214,10 @@ class SecureConfigClient {
   Future<Map<String, dynamic>?> _signedJson(String path, [Map<String, Object> fields = const {}]) async {
     final deviceId = await _readDeviceId();
     if (deviceId == null) return null;
+    return _signedDeviceJson(path, deviceId, fields);
+  }
+
+  Future<Map<String, dynamic>> _signedDeviceJson(String path, String deviceId, Map<String, Object> fields) async {
     var clockFixed = false;
     while (true) {
       try {
@@ -251,7 +282,10 @@ class SecureConfigClient {
     return _enroll();
   }
 
-  Future<String> _enroll() async {
+  Future<String>? _enrollment;
+  Future<String> _enroll() => _enrollment ??= _performEnrollment().whenComplete(() { _enrollment = null; });
+
+  Future<String> _performEnrollment() async {
     final ch = await dio.get<Object?>('/api/v1/enroll/challenge');
     final challenge = _field(ch, 'challenge');
 

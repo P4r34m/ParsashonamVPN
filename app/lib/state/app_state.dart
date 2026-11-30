@@ -10,6 +10,7 @@ import '../security/secure_config_client.dart';
 import '../services/ads_service.dart';
 import '../services/app_exceptions.dart';
 import '../services/app_failure.dart';
+import '../services/support_chat.dart';
 import '../services/config_cache.dart';
 import '../services/diagnostic_log.dart';
 import '../services/ping_service.dart';
@@ -42,6 +43,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   final SecureConfigClient configClient;
+  late final supportChat = SupportChat(configClient);
   final SettingsService settingsService;
   final VpnConnectionService vpn;
   final PingService pingService;

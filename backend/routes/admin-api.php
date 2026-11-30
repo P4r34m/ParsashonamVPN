@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\ManagementController;
 use App\Http\Controllers\Admin\NotificationsController;
 use App\Http\Controllers\Admin\UpdatePublicationController;
+use App\Http\Controllers\Admin\SupportRelayController;
 use App\Http\Middleware\AuthenticatePanelAdmin;
 use App\Services\Admin\SettingsResource;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +15,12 @@ Route::prefix('admin/v1')->middleware(['throttle:180,1,admin-api', AuthenticateP
     Route::post('free-app/notifications/ack', [NotificationsController::class, 'ack']);
     Route::post('free-app/updates/publish', [UpdatePublicationController::class, 'publish']);
     Route::get('free-app/updates/status', [UpdatePublicationController::class, 'status']);
+    Route::get('support/conversations', [SupportRelayController::class, 'conversations']);
+    Route::get('support/pending', [SupportRelayController::class, 'pending']);
+    Route::post('support/ack', [SupportRelayController::class, 'acknowledge']);
+    Route::get('support/conversations/{conversation:public_id}/history', [SupportRelayController::class, 'history'])->whereUuid('conversation');
+    Route::post('support/conversations/{conversation:public_id}/reply', [SupportRelayController::class, 'reply'])->whereUuid('conversation');
+
     Route::post('announcement/image', [AnnouncementImageController::class, 'store']);
     Route::get('analytics/summary', [AnalyticsController::class, 'summary']);
     Route::get('analytics/installations', [AnalyticsController::class, 'installations']);

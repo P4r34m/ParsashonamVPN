@@ -97,7 +97,7 @@ class StartupFailureApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Parsashonam',
+      onGenerateTitle: (context) => S.of(context).appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       supportedLocales: AppStringsDelegate.supportedLocales,
