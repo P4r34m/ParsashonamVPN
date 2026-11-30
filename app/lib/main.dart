@@ -17,6 +17,7 @@ import 'security/secure_config_client.dart';
 import 'security/vpn_manifest.dart';
 import 'services/ads_service.dart';
 import 'services/direct_api_adapter.dart';
+import 'services/diagnostic_log.dart';
 import 'services/app_update_service.dart';
 import 'services/app_failure.dart';
 import 'services/ping_service.dart';
@@ -67,6 +68,8 @@ Future<void> main() async {
       ? Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl))
       : buildPinnedDio(baseUrl: AppConfig.apiBaseUrl, pinsSha256B64: AppConfig.certPins);
 
+  await DiagnosticLog.instance.restore();
+  dio.interceptors.add(DiagnosticLog.instance.http);
   if (Platform.isAndroid) {
     dio.httpClientAdapter = DirectApiAdapter(dio.httpClientAdapter, AppConfig.certPins);
   }

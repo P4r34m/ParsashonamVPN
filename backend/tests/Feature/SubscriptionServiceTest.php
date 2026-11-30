@@ -131,6 +131,8 @@ class SubscriptionServiceTest extends TestCase
             $u = collect($this->users)->firstWhere('id', (int) $m[1]);
             $links = "vless://{$u['uuid']}@de.example.net:443?security=reality#%F0%9F%87%A9%F0%9F%87%AA%20Germany\n"
                 . "trojan://{$u['uuid']}@nl.example.net:443#Netherlands\n"
+                . "vless://info@127.0.0.1:80#Usage\n"
+                . "vless://info@0.0.0.0:80#Update\n"
                 . "wireguard://ignored@wg.example.net:51820#WG";   // پروتکلی که اپ نمی‌شناسد
 
             return Http::response(base64_encode($links), 200);
@@ -154,7 +156,7 @@ class SubscriptionServiceTest extends TestCase
                 return Http::response(['detail' => 'User not found'], 404);
             }
             if ($r->method() === 'PUT') {
-                foreach (['expire', 'data_limit', 'status'] as $f) {
+                foreach (['expire', 'data_limit', 'status', 'group_ids'] as $f) {
                     if (array_key_exists($f, $body)) {
                         $this->users[$name][$f] = $body[$f];
                     }
@@ -224,6 +226,27 @@ class SubscriptionServiceTest extends TestCase
 
         $this->assertNull($configs[1]['country']);
         $this->assertSame('trojan', $configs[1]['protocol']);
+    }
+
+    public function test_manual_refresh_reads_panel_and_syncs_groups_only_when_enabled(): void
+    {
+        $device = $this->device();
+        $catalog = $this->catalog();
+        $catalog->resolve($device, 1);
+        $name = SubscriptionService::usernameFor($device);
+        $original = $this->users[$name];
+        $this->users[$name]['uuid'] = 'changed-upstream';
+        AppSetting::current()->update(['panel_group_ids' => [36]]);
+        $this->assertStringContainsString('uuid-a', $catalog->resolve($device, 1)['configs'][0]['config']);
+        $this->assertStringContainsString('changed-upstream', $catalog->resolve($device, 1, true)['configs'][0]['config']);
+        $this->assertSame([3, 7], $this->users[$name]['group_ids']);
+
+        AppSetting::current()->update(['panel_sync_groups' => true]);
+        $catalog->resolve($device, 1, true);
+        $this->assertSame([36], $this->users[$name]['group_ids']);
+        foreach (['used_traffic', 'expire', 'data_limit', 'status'] as $field) {
+            $this->assertSame($original[$field], $this->users[$name][$field]);
+        }
     }
 
     public function test_username_is_valid_for_pasarguard(): void

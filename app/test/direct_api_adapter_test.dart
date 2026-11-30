@@ -32,16 +32,9 @@ void main() {
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  test('ordinary networking keeps the existing adapter', () async {
-    messenger.setMockMethodCallHandler(channel, (call) async => null);
-    expect((await adapter.fetch(options, null, null)).statusCode, 200);
-    expect(standard.calls, 1);
-  });
-
   test('a selected network receives the original signed request and returns binary data', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'network') return 15642012345;
-      expect(call.arguments['network'], 15642012345);
+      expect(call.method, 'request');
       expect(call.arguments['headers']['X-Test-Signature'], 'signed');
       expect(call.arguments['body'], [1, 2, 3]);
       expect(call.arguments['pins'], ['test-pin']);
@@ -56,7 +49,6 @@ void main() {
 
   test('a blocked route never retries the request through the VPN', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'network') return 15642012345;
       throw PlatformException(code: 'DIRECT_NETWORK');
     });
     await expectLater(adapter.fetch(options, null, null), throwsA(isA<DioException>()));

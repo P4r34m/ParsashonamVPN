@@ -44,6 +44,7 @@ interface PanelDriver
         ?int $dataLimitBytes = null,
         ?string $status = null,
         bool $clearExpire = false,
+        ?array $groupIds = null,
     ): PanelUser;
 
     /**

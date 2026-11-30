@@ -131,6 +131,11 @@ class AppSettingForm
                     ->columns(3)
                     ->columnSpanFull(),
 
+                Toggle::make('panel_sync_groups')
+                    ->label('اعمال گروه‌های انتخاب‌شده روی کاربران قبلی اپ')
+                    ->helperText('با بررسی بعدی اشتراک هر دستگاه، عضویت گروه آن کاربر در پاسارگارد با انتخاب بالا جایگزین می‌شود.')
+                    ->columnSpanFull(),
+
                 Toggle::make('public_servers_with_panel')
                     ->label('کانفیگ‌های عمومی هم کنار کانفیگ شخصی بمانند')
                     ->helperText('سرورهای بخش «سرورها» به‌عنوان «عمومی» در فهرستِ همه، کنار کانفیگ شخصیِ پنل، دیده می‌شوند.')
@@ -257,7 +262,7 @@ class AppSettingForm
     private static function telegramSection(): Section
     {
         return Section::make('اعلان تلگرام به ادمین')
-            ->description('خطاهای مهم سرور، خطاهای اپ، هجوم‌های امنیتی و پاداش‌های تبلیغیِ نامعلوم به این چت می‌آید؛ در گروهِ تاپیک‌دار هر دسته در تاپیک «APP | …» خودش. راه‌اندازی: توکن و شناسه‌ی عددی خودت را اینجا ذخیره کن، بات را به گروه اضافه کن و در همان گروه /setchat بفرست. تکرارها خلاصه می‌شوند و راز‌ها (توکن، کلید پنل، لینک کانفیگ) هرگز فرستاده نمی‌شوند.')
+            ->description('خطاهای مهم سرور، خطاهای اپ، هجوم‌های امنیتی و پاداش‌های تبلیغیِ نامعلوم به این چت می‌آید؛ در گروهِ تاپیک‌دار هر دسته در تاپیک «APP | …» خودش. برای ربات مشترکِ دارای وب‌هوک، شناسهٔ ادمین‌ها را خالی بگذار و گروه و تاپیک مقصد را دستی انتخاب کن. برای ربات اختصاصی، توکن و شناسهٔ خودت را ذخیره کن و در گروه /setchat بفرست. تکرارها خلاصه می‌شوند و راز‌ها (توکن، کلید پنل، لینک کانفیگ) هرگز فرستاده نمی‌شوند.')
             ->columns(2)
             ->schema([
                 Toggle::make('telegram_enabled')
@@ -299,6 +304,16 @@ class AppSettingForm
                     // (معمولاً خالی) را روی چتِ بات می‌نوشت و هشدارها بی‌صدا قطع می‌شد.
                     ->dehydrated(fn (mixed $state, Get $get): bool => (string) $state !== (string) $get('telegram_chat_id_loaded')),
 
+                TextInput::make('telegram_thread_id')
+                    ->label('شناسهٔ تاپیک اعلان (ربات مشترک)')
+                    ->helperText('برای ارسال با ربات فعلی، آن را به گروه اضافه کن، شناسهٔ گروه و تاپیک را وارد کن و شناسهٔ ادمین‌ها را خالی بگذار. در این حالت دریافت پیام‌ها همچنان با ربات فعلی است.')
+                    ->rule('regex:/^[1-9][0-9]{0,15}$/')
+                    ->maxLength(16)
+                    ->dehydrated(fn (mixed $state, Get $get): bool => (string) $state !== (string) $get('telegram_thread_id_loaded')),
+                \Filament\Forms\Components\Hidden::make('telegram_thread_id_loaded')
+                    ->formatStateUsing(fn (?AppSetting $record) => $record?->telegram_thread_id)
+                    ->dehydrated(false),
+
                 // مقدارِ شناسه‌ی چت در لحظه‌ی باز شدن فرم؛ فقط برای مقایسه، هرگز ذخیره نمی‌شود
                 \Filament\Forms\Components\Hidden::make('telegram_chat_id_loaded')
                     ->formatStateUsing(fn (?AppSetting $record) => $record?->telegram_chat_id)
@@ -315,7 +330,7 @@ class AppSettingForm
 
                         if ($threads === []) {
                             return [filled($record?->telegram_thread_id)
-                                ? 'تاپیک دستیِ قدیمی: #' . $record->telegram_thread_id . ' — برای تاپیک‌های جدا در گروه /setchat را بفرست.'
+                                ? 'تاپیک انتخاب‌شده: #' . $record->telegram_thread_id
                                 : 'هنوز تاپیکی نیست؛ هشدارها در خودِ چت می‌آیند. برای تاپیک‌های جدا، در یک گروهِ تاپیک‌دار (Topics روشن) به بات /setchat بفرست.'];
                         }
 
@@ -374,7 +389,7 @@ class AppSettingForm
                             return 'خاموش — توکن بات را وارد و ذخیره کن.';
                         }
                         if (TelegramSettings::parseAdminIds($record?->telegram_admin_ids) === []) {
-                            return 'خاموش — شناسه‌ی عددی ادمین را وارد و ذخیره کن.';
+                            return 'فقط ارسال اعلان — این پنل دستورهای تلگرام را دریافت نمی‌کند.';
                         }
 
                         // telegram:poll هر دقیقه از زمان‌بند اجرا می‌شود و این دو را می‌نویسد
@@ -414,11 +429,12 @@ class AppSettingForm
                                 return;
                             }
 
+                            $thread = (string) $get('telegram_thread_id');
                             $notifier = app(TelegramNotifier::class);
                             // وضعیتِ «آخرین ارسال» فقط وقتی ثبت می‌شود که تستِ همان تنظیماتِ ذخیره‌شده باشد
-                            $results = $token === (string) $saved->token && $chatId === (string) $saved->chatId && $apiBase === $saved->apiBase
+                            $results = $token === (string) $saved->token && $chatId === (string) $saved->chatId && $apiBase === $saved->apiBase && $thread === (string) $saved->threadId
                                 ? $notifier->testSaved('پیام آزمایشی از پنل ادمین.')
-                                : ['چت' => $notifier->sendTest($token, $chatId, null, $apiBase, 'پیام آزمایشی از پنل ادمین (تنظیمات ذخیره‌نشده).')];
+                                : ['چت' => $notifier->sendTest($token, $chatId, $thread ?: null, $apiBase, 'پیام آزمایشی از پنل ادمین (تنظیمات ذخیره‌نشده).')];
 
                             $failed = array_filter($results);
                             if ($failed === []) {

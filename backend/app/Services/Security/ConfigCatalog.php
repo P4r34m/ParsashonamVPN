@@ -37,7 +37,7 @@ class ConfigCatalog
      *
      * @return array{configs: list<array<string,mixed>>, source: string, sub_version: int}
      */
-    public function resolve(?Device $device, int $rotationId): array
+    public function resolve(?Device $device, int $rotationId, bool $fresh = false): array
     {
         if ($device !== null && SubscriptionService::enabled()) {
             $s = AppSetting::current();
@@ -46,7 +46,7 @@ class ConfigCatalog
             $publicWhenBlocked = $withPublic && (bool) $s->public_servers_when_exhausted;
 
             try {
-                [$configs, $version] = $this->subscriptions->configsWithVersion($device);
+                [$configs, $version] = $this->subscriptions->configsWithVersion($device, $fresh);
                 if ($configs !== []) {
                     return $this->plusPublic(
                         ['configs' => self::tag($configs, false), 'source' => 'panel', 'sub_version' => $version],

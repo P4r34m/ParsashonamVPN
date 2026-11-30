@@ -5,7 +5,7 @@ import static com.github.blueboytm.flutter_v2ray.v2ray.utils.Utilities.getUserAs
 import android.content.Context;
 import android.util.Log;
 import android.net.Network;
-import java.util.Objects;
+import java.util.List;
 import com.github.blueboytm.flutter_v2ray.v2ray.utils.PhysicalNetwork;
 
 import org.json.JSONArray;
@@ -90,21 +90,23 @@ public final class DelayTester {
     public static long measure(final Context context, final String config, final String url) {
         ensureEnv(context);
         if (!envReady) return -2;
-        Network network;
-        try {
-            network = PhysicalNetwork.forProbe(context);
-        } catch (Exception unavailable) {
-            return -2;
-        }
-        try {
+        Network network = null;
+        try (PhysicalNetwork.Routes routes = PhysicalNetwork.acquire(context, false)) {
+            network = routes.networks == null ? null : routes.networks.get(0);
+            final Network selected = network;
             String testConfig = trimForSpeedtest(config);
             long ms = network == null ? Libv2ray.measureOutboundDelay(testConfig, url)
                     : Libv2ray.measureOutboundDelayOnNetwork(testConfig, url,
-                        (transport, host, port) -> PhysicalNetwork.openSocket(context, network, transport, host, port));
-            return Objects.equals(network, PhysicalNetwork.forProbe(context)) ? ms : -2;
+                        (transport, host, port) -> PhysicalNetwork.openSocket(context, selected, transport, host, port));
+            List<Network> current = PhysicalNetwork.candidates(context);
+            return (network == null ? current == null : current != null && current.contains(network)) ? ms : -2;
         } catch (Exception e) {
             Log.e(TAG, e.toString());
-            return network == null ? -1L : -2L;
+            try {
+                return network == null && PhysicalNetwork.candidates(context) == null ? -1L : -2L;
+            } catch (Exception ignored) {
+                return -2L;
+            }
         }
     }
 }

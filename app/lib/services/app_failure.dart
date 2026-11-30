@@ -15,6 +15,7 @@ import 'app_exceptions.dart';
 /// بک‌اند، پورت، مسیرها) را لو می‌دهد — همان چیزی که روی اسکرین‌شات دیده شد.
 enum FailureKind {
   // ---- شبکه‌ی کاربر ↔ بک‌اند
+  directUnavailable,
   offline, //            هیچ شبکه‌ای روی دستگاه نیست (حالت هواپیما)
   hostNotFound, //       شبکه هست ولی DNS نشانی سرور ما را پیدا نمی‌کند
   serverRefused, //      ECONNREFUSED
@@ -127,6 +128,7 @@ class AppFailure {
   /// کد کوتاه و پایدار برای پشتیبانی — هیچ آدرس/پورت/مسیری در آن نیست.
   String get code {
     final base = switch (kind) {
+      FailureKind.directUnavailable => 'NET-DIRECT',
       FailureKind.offline => 'NET-OFF',
       FailureKind.hostNotFound => 'NET-DNS',
       FailureKind.serverRefused => 'NET-REF',
@@ -174,6 +176,7 @@ class AppFailure {
 
   /// پیام قابل نمایش، به زبان جاری.
   String message(S s) => switch (kind) {
+        FailureKind.directUnavailable => s.directUnavailable,
         FailureKind.offline => s.errOffline,
         FailureKind.hostNotFound => s.errHostNotFound,
         FailureKind.serverRefused => s.errServerRefused,
@@ -230,6 +233,14 @@ class AppFailure {
     if (error is AppFailure) return error;
     final detail = _redact(error.toString());
     return switch (error) {
+      DioException(error: PlatformException(code: 'DIRECT_NETWORK', :final message)) =>
+          AppFailure(switch (message) {
+            'UnknownHostException' => FailureKind.hostNotFound,
+            'SSLPeerUnverifiedException' => FailureKind.identityMismatch,
+            'SSLHandshakeException' || 'SSLException' => FailureKind.insecureConnection,
+            'SocketTimeoutException' => FailureKind.connectTimeout,
+            _ => FailureKind.directUnavailable,
+          }),
       DioException() => _fromDio(error, detail, now),
       _ => AppFailure(_classify(error, now), detail: detail),
     };

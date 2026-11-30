@@ -31,7 +31,7 @@ class ConfigController extends Controller
             throw new ApiSecurityException('bad_request', 'ec must be base64 of 32 bytes', 400);
         }
 
-        $envelope = $this->responder->build($device, $ec);
+        $envelope = $this->responder->build($device, $ec, ($body['refresh'] ?? false) === true);
 
         if ($device) {
             // پاکت ساخته شده؛ خطای نوشتن آمار نباید ۲۰۰ را به ۵۰۰ تبدیل کند. عمداً

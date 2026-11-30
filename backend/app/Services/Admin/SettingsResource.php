@@ -35,6 +35,7 @@ final class SettingsResource
             'panel_base_url' => ['آدرس پنل', 'text'],
             'panel_api_key' => ['کلید API پنل', 'secret'],
             'panel_group_ids' => ['گروه‌های کاربر جدید', 'multiselect'],
+            'panel_sync_groups' => ['اعمال گروه‌ها روی کاربران قبلی اپ', 'boolean'],
             'public_servers_with_panel' => ['نمایش کانفیگ‌های عمومی کنار کانفیگ شخصی', 'boolean'],
             'public_servers_when_exhausted' => ['دسترسی به سرورهای عمومی بعد از تمام شدن حجم', 'boolean'],
         ],
@@ -57,6 +58,7 @@ final class SettingsResource
             'telegram_bot_token' => ['توکن بات', 'secret'],
             'telegram_admin_ids' => ['شناسه‌های عددی ادمین', 'text'],
             'telegram_chat_id' => ['شناسه چت', 'text'],
+            'telegram_thread_id' => ['شناسهٔ تاپیک اعلان (ربات مشترک)', 'text'],
             'telegram_topics_view' => ['تاپیک‌های بات', 'readonly'],
             'telegram_min_level' => ['حداقل شدت', 'select'],
             'telegram_report_clients' => ['ارسال خطاهای اپ', 'boolean'],
@@ -172,6 +174,7 @@ final class SettingsResource
         $rules['telegram_api_base'][] = 'url:http,https';
         $rules['update_url'][] = 'url:https';
         $rules['telegram_chat_id'] = ['nullable', 'string', 'max:32', 'regex:/^-?\d{5,}$/'];
+        $rules['telegram_thread_id'] = ['nullable', 'string', 'regex:/^[1-9][0-9]{0,15}$/'];
         $rules['telegram_bot_token'][] = 'regex:/^\d{5,}:[A-Za-z0-9_\-]{20,}$/';
         $rules['telegram_admin_ids'] = ['nullable', 'string', 'max:65535', 'regex:/^[\d۰-۹٠-٩\s,،;]*$/u'];
         $rules['announcement'] = ['nullable', 'string', 'max:65535'];
@@ -255,7 +258,7 @@ final class SettingsResource
             $results = $notifier->testSaved('پیام آزمایشی از مدیریت اپ.');
         } else {
             $results = ['چت' => $notifier->sendTest($model->telegram_bot_token, $model->telegram_chat_id,
-                null, $model->telegram_api_base, 'پیام آزمایشی از مدیریت اپ.')];
+                $model->telegram_thread_id, $model->telegram_api_base, 'پیام آزمایشی از مدیریت اپ.')];
         }
         if ($failed = array_filter($results)) {
             return response()->json(['message' => 'ارسال ناموفق به '.implode('، ', array_keys($failed))], 502);

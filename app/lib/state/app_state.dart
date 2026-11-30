@@ -11,6 +11,7 @@ import '../services/ads_service.dart';
 import '../services/app_exceptions.dart';
 import '../services/app_failure.dart';
 import '../services/config_cache.dart';
+import '../services/diagnostic_log.dart';
 import '../services/ping_service.dart';
 import '../services/settings_service.dart';
 import '../services/tile_bridge.dart';
@@ -369,6 +370,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (f == null && servers.isNotEmpty) unawaited(pingAll());
   }
 
+  Future<void> retryHome() async {
+    await reloadConfigs();
+    await refreshQuota();
+  }
+
+  Future<AppFailure?> refreshServerList() async {
+    final previous = _inflight;
+    if (previous != null) await previous;
+    final failure = await refreshConfigs(fresh: true);
+    if (failure == null) {
+      final oldRound = _pingRound;
+      if (oldRound != null) await oldRound;
+      await pingAll();
+    }
+    return failure;
+  }
+
   static Future<void> _guard(
     Future<void> f,
     String label, {
@@ -397,12 +415,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// [staleReason] (فهرست از کش) یا در [loadFailure] (هیچ فهرستی نداریم) هم هست.
   /// درخواست هم‌زمان همان Future را می‌گیرد: دو fetch موازی سهمیه‌ی ۶ در دقیقه‌ی
   /// سرور (429) را دوبرابر مصرف می‌کرد.
-  Future<AppFailure?> refreshConfigs() =>
-      _inflight ??= _refreshConfigs().whenComplete(() => _inflight = null);
+  Future<AppFailure?> refreshConfigs({bool fresh = false}) =>
+      _inflight ??= _refreshConfigs(fresh).whenComplete(() => _inflight = null);
 
-  Future<AppFailure?> _refreshConfigs() async {
+  Future<AppFailure?> _refreshConfigs(bool bypassCache) async {
     try {
-      final fresh = await configClient.fetchConfigs();
+      final fresh = await configClient.fetchConfigs(fresh: bypassCache);
+      DiagnosticLog.instance.configs(configClient.lastSource, fresh.length, fresh.where((s) => s.isPublic).length);
       servers = fresh;
       configsStale = false;
       staleReason = null;
@@ -422,6 +441,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return loadFailure;
     } catch (e) {
       final f = await _failureOf(e);
+      DiagnosticLog.instance.configFailure(f, _blocks(f.kind) ? 0 : servers.length);
       debugPrint('[configs] $f');
       if (_blocks(f.kind)) {
         // تصمیمِ قطعیِ پنل، نه قطعی: فهرستِ قبلی (و کشِ آن و سرورِ ذخیره‌ی تایل) باید
@@ -570,6 +590,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<QuotaStatus?> _refreshQuota({bool afterReenroll = false}) async {
     try {
       final q = await configClient.fetchQuota();
+      DiagnosticLog.instance.quota(q?.available);
       if (q == null) {
         // ثبت‌نامی نیست (مثلاً ثبت‌نامِ دوباره شکست خورد و شناسه پاک شد): fetchConfigs
         // ثبت‌نام می‌کند؛ وگرنه کارت و گیت برای همیشه روی سهمیه‌ی کهنه می‌ماندند
@@ -820,14 +841,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _testNow(List<VpnServerConfig> list) async {
     if (list.isEmpty || !_vpnReady.isCompleted || !_tunnelIdle) return;
+    final snapshot = servers;
+    int tested = 0, passed = 0, unavailable = 0;
     await pingService.realDelayAll(
       list,
       // وسطِ تست وصل شد: بقیه از داخلِ تونل می‌رفتند و عددشان بی‌معنا بود
-      keepGoing: () => _tunnelIdle,
+      keepGoing: () => _tunnelIdle && identical(snapshot, servers),
       shouldTest: _mayRealTest,
       onEach: (s, ms) {
         // عمداً مانده: تنها راهِ دیدنِ نتیجه‌ی تستِ واقعی روی گوشی
+        tested++;
+        if (ms >= 0) passed++;
         if (PingService.untested(ms)) {
+          unavailable++;
           directProbeUnavailable = true;
           _realByUri.remove(s.uri);
           _realRoundAt = null;
@@ -839,6 +865,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         notifyListeners();
       },
     );
+    DiagnosticLog.instance.probe(tested, passed, unavailable);
   }
 
   VpnServerConfig? _fastestServer({bool publicOnly = false}) {

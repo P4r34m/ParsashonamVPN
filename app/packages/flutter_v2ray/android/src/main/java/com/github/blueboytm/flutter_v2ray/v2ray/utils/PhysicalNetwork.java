@@ -5,6 +5,7 @@ import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 
@@ -13,41 +14,127 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.NetworkInterface;
+import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class PhysicalNetwork {
     private PhysicalNetwork() {}
+    private static volatile Network lastWorking;
+
+    public static void markWorking(Network network) {
+        lastWorking = network;
+    }
 
     /** Null means the system default is already direct. */
     public static Network forProbe(Context context) throws IOException {
+        List<Network> networks = candidates(context);
+        if (networks == null) return null;
+        if (networks.isEmpty()) throw new IOException("No direct network available");
+        return networks.get(0);
+    }
+
+    /** Null indicates an ordinary default network. An empty list means a VPN
+     * is active but Android has exposed no unrestricted physical network. */
+    public static List<Network> candidates(Context context) throws IOException {
         ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         Network active = cm.getActiveNetwork();
         NetworkCapabilities current = cm.getNetworkCapabilities(active);
         if (current == null) throw new IOException("No default network");
         if (!current.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return null;
-        Network best = null;
-        int bestScore = -1;
+        List<Network> result = new ArrayList<>();
+        java.util.Map<Network, Integer> scores = new java.util.HashMap<>();
+        Network preferred = lastWorking;
         for (Network network : cm.getAllNetworks()) {
             NetworkCapabilities caps = cm.getNetworkCapabilities(network);
-            if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                    || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
                     || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue;
             int score = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? 2 : 0;
             if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) score++;
-            if (score > bestScore) {
-                bestScore = score;
-                best = network;
-            }
+            if (network.equals(preferred)) score += 4;
+            scores.put(network, score);
+            result.add(network);
         }
-        if (best == null) throw new IOException("No direct network available");
-        return best;
+        java.util.Collections.sort(result, (a, b) -> Integer.compare(scores.get(b), scores.get(a)));
+        return result;
     }
 
-    private static void checkLocalAddress(Context context, Network network, InetAddress local) throws IOException {
+    /** Keep an OS-granted physical route alive for the duration of a request.
+     * Ordinary probes keep the default dialer when no VPN is active. */
+    public static final class Routes implements AutoCloseable {
+        public final List<Network> networks;
+        private final ConnectivityManager manager;
+        private final ConnectivityManager.NetworkCallback callback;
+
+        private Routes(List<Network> networks, ConnectivityManager manager,
+                       ConnectivityManager.NetworkCallback callback) {
+            this.networks = networks;
+            this.manager = manager;
+            this.callback = callback;
+        }
+
+        @Override public void close() {
+            if (callback != null) manager.unregisterNetworkCallback(callback);
+        }
+    }
+
+    public static Routes acquire(Context context, boolean bindDefault) throws IOException {
+        List<Network> networks = candidates(context);
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (networks == null && bindDefault) {
+            Network active = cm.getActiveNetwork();
+            NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+            if (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
+                networks = Collections.singletonList(active);
+            } else {
+                networks = Collections.emptyList();
+            }
+        }
+        if (networks == null || !networks.isEmpty()) return new Routes(networks, cm, null);
+
+        CountDownLatch ready = new CountDownLatch(1);
+        Network[] selected = new Network[1];
+        ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network network) {
+                selected[0] = network;
+                ready.countDown();
+            }
+        };
+        NetworkRequest request = new NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED).build();
+        cm.requestNetwork(request, callback);
+        boolean acquired = false;
+        try {
+            if (!ready.await(2, TimeUnit.SECONDS)) throw new IOException("No physical network");
+            acquired = true;
+            return new Routes(Collections.singletonList(selected[0]), cm, callback);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Physical network request interrupted", e);
+        } finally {
+            if (!acquired) cm.unregisterNetworkCallback(callback);
+        }
+    }
+
+    public static void checkLocalAddress(Context context, Network network, InetAddress local) throws IOException {
         ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         LinkProperties links = cm.getLinkProperties(network);
         if (links != null) {
             for (android.net.LinkAddress address : links.getLinkAddresses()) {
                 if (address.getAddress().equals(local)) return;
             }
+            // IPv4 addresses on an IPv6-only cellular connection live on the
+            // stacked CLAT interface and may be absent from getLinkAddresses().
+            String base = links.getInterfaceName();
+            NetworkInterface iface = NetworkInterface.getByInetAddress(local);
+            if (base != null && iface != null && ("v4-" + base).equals(iface.getName())) return;
         }
         throw new IOException("Socket is not using the selected network");
     }

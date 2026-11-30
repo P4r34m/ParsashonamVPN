@@ -117,7 +117,7 @@ class HomeScreen extends StatelessWidget {
             ),
             if (app.staleReason?.action != FailureAction.none)
               TextButton(
-                onPressed: app.reloadConfigs,
+                onPressed: app.retryHome,
                 child: Text(s.retryAction),
               ),
           ],
@@ -131,7 +131,7 @@ class HomeScreen extends StatelessWidget {
   String _staleText(S s, AppState app) {
     final age = s.ago(app.configsFetchedAt);
     final reason = app.staleReason;
-    if (reason == null || reason.isNetwork) return s.staleBanner(age);
+    if (reason == null) return s.staleBanner(age);
     return s.staleBannerBecause(age, reason.message(s));
   }
 
@@ -142,7 +142,7 @@ class HomeScreen extends StatelessWidget {
     return FailureView(
       failure: f,
       title: f.kind == FailureKind.noServers ? null : s.loadFailedTitle,
-      onRetry: app.reloadConfigs,
+      onRetry: app.retryHome,
       updateUrl: app.settings.updateUrl,
       onUpdate: (url) => openUpdateDialog(context, url),
     );

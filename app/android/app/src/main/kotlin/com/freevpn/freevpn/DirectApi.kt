@@ -2,20 +2,62 @@ package com.freevpn.freevpn
 
 import android.content.Context
 import android.net.Network
-import com.freevpn.freevpn.tile.TileStore
 import android.util.Base64
 import com.github.blueboytm.flutter_v2ray.v2ray.utils.PhysicalNetwork
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.Proxy
-import java.net.URL
 import java.security.MessageDigest
-import javax.net.ssl.HttpsURLConnection
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 
-/** Only the app backend uses this channel. The APK downloader and ads use normal routing. */
+private val baseClient = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
+    .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(true).build()
+
+private fun requestOnNetwork(app: Context, network: Network, call: MethodCall,
+                             beforeSend: () -> Unit): Map<String, Any> {
+    val pins = call.argument<List<String>>("pins").orEmpty()
+    val client = baseClient.newBuilder()
+        .dns(object : Dns {
+            override fun lookup(hostname: String) = network.getAllByName(hostname).toList()
+        })
+        .socketFactory(network.socketFactory)
+        .connectTimeout(call.argument<Int>("connectTimeout")!!.toLong(), TimeUnit.MILLISECONDS)
+        .readTimeout(call.argument<Int>("receiveTimeout")!!.toLong(), TimeUnit.MILLISECONDS)
+        .callTimeout(24, TimeUnit.SECONDS)
+        .addNetworkInterceptor { chain ->
+            val connection = checkNotNull(chain.connection())
+            PhysicalNetwork.checkLocalAddress(app, network, connection.socket().localAddress)
+            if (pins.isNotEmpty()) {
+                val cert = connection.handshake()?.peerCertificates?.firstOrNull()
+                    ?: throw SSLPeerUnverifiedException("Certificate missing")
+                val digest = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+                if (Base64.encodeToString(digest, Base64.NO_WRAP) !in pins)
+                    throw SSLPeerUnverifiedException("Certificate pin mismatch")
+            }
+            beforeSend()
+            chain.proceed(chain.request())
+        }.build()
+    val builder = Request.Builder().url(call.argument<String>("url")!!)
+    for ((name, value) in call.argument<Map<String, String>>("headers").orEmpty())
+        builder.header(name, value)
+    val body = call.argument<ByteArray>("body")?.toRequestBody()
+    val request = builder.method(call.argument<String>("method")!!, body).build()
+    client.newCall(request).execute().use { response ->
+        PhysicalNetwork.markWorking(network)
+        return mapOf("status" to response.code, "headers" to response.headers.toMultimap(),
+            "body" to (response.body?.bytes() ?: ByteArray(0)))
+    }
+}
+
 fun Context.registerDirectApi(messenger: BinaryMessenger) {
     val app = applicationContext
     val queue = messenger.makeBackgroundTaskQueue(BinaryMessenger.TaskQueueOptions().setIsSerial(false))
@@ -23,47 +65,23 @@ fun Context.registerDirectApi(messenger: BinaryMessenger) {
         .setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
-                    "network" -> {
-                        // Inspect our running service without requesting or changing the system VPN grant.
-                        val network = if (TileStore.isTunnelServiceRunning(app)) null else PhysicalNetwork.forProbe(app)
-                        result.success(network?.networkHandle)
-                    }
-                    "request" -> {
-                        val network = Network.fromNetworkHandle(call.argument<Long>("network")!!)
-                        if (PhysicalNetwork.forProbe(app) != network) throw IOException("Direct network changed")
-                        val connection = network.openConnection(URL(call.argument<String>("url")), Proxy.NO_PROXY) as HttpURLConnection
-                        try {
-                            connection.instanceFollowRedirects = false
-                            connection.useCaches = false
-                            connection.requestMethod = call.argument<String>("method")!!
-                            connection.connectTimeout = call.argument<Int>("connectTimeout")!!
-                            connection.readTimeout = call.argument<Int>("receiveTimeout")!!
-                            val headers = call.argument<Map<String, String>>("headers").orEmpty()
-                            for ((key, value) in headers) connection.setRequestProperty(key, value)
-                            val data = call.argument<ByteArray>("body")
-                            if (data != null) {
-                                connection.doOutput = true
-                                connection.setFixedLengthStreamingMode(data.size)
+                    "request" -> PhysicalNetwork.acquire(app, true).use { routes ->
+                        var lastFailure = IOException("Direct network unavailable")
+                        var sent = false
+                        for (network in routes.networks) {
+                            try {
+                                val response = requestOnNetwork(app, network, call) {
+                                    if (sent) throw java.net.ProtocolException("Request already dispatched")
+                                    sent = true
+                                }
+                                result.success(response)
+                                return@setMethodCallHandler
+                            } catch (e: IOException) {
+                                if (sent || e is SSLException) throw e
+                                lastFailure = e
                             }
-                            connection.connect()
-                            val pins = call.argument<List<String>>("pins").orEmpty()
-                            if (pins.isNotEmpty()) {
-                                val cert = (connection as HttpsURLConnection).serverCertificates.first()
-                                val digest = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
-                                if (Base64.encodeToString(digest, Base64.NO_WRAP) !in pins)
-                                    throw javax.net.ssl.SSLPeerUnverifiedException("Certificate pin mismatch")
-                            }
-                            if (data != null) connection.outputStream.use { it.write(data) }
-                            val status = connection.responseCode
-                            val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                            result.success(mapOf(
-                                "status" to status,
-                                "headers" to connection.headerFields.filterKeys { it != null },
-                                "body" to (stream?.use { it.readBytes() } ?: ByteArray(0))
-                            ))
-                        } finally {
-                            connection.disconnect()
                         }
+                        throw lastFailure
                     }
                     else -> result.notImplemented()
                 }

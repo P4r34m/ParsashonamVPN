@@ -22,6 +22,7 @@ class AppSetting extends Model
             // کلید API مثل کانفیگ سرورها رمزنگاری‌شده ذخیره می‌شود (لایه‌ی at-rest)
             'panel_api_key'   => 'encrypted',
             'panel_group_ids' => 'array',
+            'panel_sync_groups' => 'boolean',
 
             // --- اشتراک پیش‌فرض ---
             'panel_default_quota_bytes' => 'integer',

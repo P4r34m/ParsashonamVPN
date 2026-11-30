@@ -110,6 +110,18 @@ class SubscriptionService
                 $this->link($device, $user);
             }
 
+            if ($settings->panel_sync_groups && $user->groupIds !== null) {
+                $desired = array_map('intval', $settings->panel_group_ids ?? []);
+                $actual = $user->groupIds;
+                sort($desired);
+                sort($actual);
+                if ($desired !== [] && $desired !== $actual) {
+                    // Invalidate old links even if the PUT succeeds but its response is lost.
+                    $this->rotated($device);
+                    $user = $this->panel->updateUser($username, groupIds: $desired);
+                }
+            }
+
             // کاربرِ پنل عوض شد (ادمین پاکش کرد و دوباره ساخته شد) = UUIDهای تازه.
             // بدون این، کش v{n} و last_good تا مدت‌ها کانفیگ‌های مرده را تحویل می‌دادند
             // و /quota هم هیچ سیگنالی به اپ نمی‌داد.
@@ -248,9 +260,9 @@ class SubscriptionService
      *
      * @return array{0: list<array<string,mixed>>, 1: int}
      */
-    public function configsWithVersion(Device $device): array
+    public function configsWithVersion(Device $device, bool $fresh = false): array
     {
-        $user = $this->user($device);
+        $user = $this->user($device, $fresh);
         if (! $user->isActive()) {
             throw new ApiException(
                 $user->isLimited() ? 'quota_exhausted' : 'subscription_inactive',
@@ -263,7 +275,7 @@ class SubscriptionService
         $version = (int) $device->fresh()->panel_sub_version;
         $key = "panel:configs:{$device->id}:v{$version}";
 
-        $cached = Cache::get($key);
+        $cached = $fresh ? null : Cache::get($key);
         if (is_array($cached) && $cached !== []) {
             return [$cached, $version];
         }
@@ -306,6 +318,14 @@ class SubscriptionService
         $parsed = VpnUriParser::parse($uri);
         if ($parsed === null) {
             return null; // پروتکلی که اپ نمی‌شناسد (مثلاً wireguard)
+        }
+
+        // Subscription notices may be encoded as proxies pointing back to the phone.
+        $host = strtolower(trim((string) $parsed['host'], '[]'));
+        $ip = @inet_pton($host);
+        if (in_array($host, ['localhost', '0.0.0.0', '::', '::1'], true)
+            || ($ip !== false && strlen($ip) === 4 && ord($ip[0]) === 127)) {
+            return null;
         }
 
         $name = $parsed['remark'] ?? $parsed['host'] ?? 'Server';

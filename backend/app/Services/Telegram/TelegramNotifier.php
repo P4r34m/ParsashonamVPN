@@ -112,7 +112,7 @@ class TelegramNotifier
         }
 
         $targets = [];
-        foreach (array_keys($s->topics) as $category) {
+        foreach (array_keys($s->adminIds === [] && filled($s->threadId) ? [] : $s->topics) as $category) {
             $targets[$category] = TelegramTopics::name($category);
         }
         $targets = $targets ?: [TelegramTopics::DEFAULT => 'چت'];
@@ -191,6 +191,12 @@ class TelegramNotifier
      */
     private function route(string $html, string $category, TelegramSettings $s): ?string
     {
+        // A shared bot has a separate webhook owner. An explicit destination
+        // is authoritative, including when Telegram reports it closed or deleted.
+        if ($s->adminIds === [] && filled($s->threadId)) {
+            return $this->post($html, (string) $s->token, (string) $s->chatId, $s->threadId, $s->apiBase);
+        }
+
         $category = TelegramTopics::normalize($category);
         [$thread, $owner] = match (true) {
             isset($s->topics[$category])               => [$s->topics[$category], $category],

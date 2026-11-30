@@ -105,13 +105,13 @@ class SecureConfigClient {
   ///    ثبت‌نام دوباره و تکرار
   ///  • کلید امضای محلی خراب/پاک‌شده → ساخت کلید تازه، ثبت‌نام دوباره
   ///  • 409 replay → تکرار با nonce تازه
-  Future<List<VpnServerConfig>> fetchConfigs() async {
+  Future<List<VpnServerConfig>> fetchConfigs({bool fresh = false}) async {
     var deviceId = await _readDeviceId() ?? await _enroll();
     var reenrolled = false, clockFixed = false, replayRetried = false;
 
     while (true) {
       try {
-        return await _fetch(deviceId);
+        return await _fetch(deviceId, fresh);
       } on DioException catch (e) {
         final status = e.response?.statusCode;
         final code = AppFailure.apiErrorCode(e.response);
@@ -331,7 +331,7 @@ class SecureConfigClient {
 
   // ------------------------------------------------------------ configs
 
-  Future<List<VpnServerConfig>> _fetch(String deviceId) async {
+  Future<List<VpnServerConfig>> _fetch(String deviceId, bool fresh) async {
     final eph = _envelope.newEphemeral();
     try {
       final ts = DateTime.now().millisecondsSinceEpoch + _clockOffsetMs;
@@ -343,6 +343,7 @@ class SecureConfigClient {
         'key_id': manifest.activeKeyId,
         'device_id': deviceId,
         'ec': base64Encode(eph.public),
+        if (fresh) 'refresh': true,
         'ts': ts,
         'nonce': nonce,
       };

@@ -23,6 +23,7 @@ readonly class PanelUser
         public ?CarbonInterface $expiresAt,
         public ?string $subscriptionUrl = null,
         public ?int $hwidLimit = null,
+        public ?array $groupIds = null,
     ) {
     }
 
@@ -99,6 +100,7 @@ readonly class PanelUser
             'expires'  => $this->expiresAt?->getTimestamp(),
             'sub_url'  => $this->subscriptionUrl,
             'hwid'     => $this->hwidLimit,
+            'groups'   => $this->groupIds,
         ];
     }
 
@@ -116,6 +118,7 @@ readonly class PanelUser
             dataLimit: isset($a['limit']) ? (int) $a['limit'] : null,
             expiresAt: isset($a['expires']) ? \Carbon\Carbon::createFromTimestamp((int) $a['expires']) : null,
             subscriptionUrl: $a['sub_url'] ?? null,
+            groupIds: $a['groups'] ?? null,
             hwidLimit: isset($a['hwid']) ? (int) $a['hwid'] : null,
         );
     }

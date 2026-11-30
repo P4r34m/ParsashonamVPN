@@ -18,7 +18,7 @@ class ConfigResponder
      * @param  string $clientEphPub  کلید عمومی موقت کلاینت (32B خام)
      * @return string  بایت‌های envelope آماده‌ی ارسال
      */
-    public function build(?Device $device, string $clientEphPub): string
+    public function build(?Device $device, string $clientEphPub, bool $fresh = false): string
     {
         $key = ServerKey::active();
         if (! $key) {
@@ -28,7 +28,7 @@ class ConfigResponder
         $settings = AppSetting::current();
         $rotationId = (int) $settings->config_rotation_id;
 
-        $resolved = $this->catalog->resolve($device, $rotationId);
+        $resolved = $this->catalog->resolve($device, $rotationId, $fresh);
 
         $payload = [
             'rotation_id' => $rotationId,

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../services/tile_bridge.dart';
 import '../state/app_state.dart';
+import 'diagnostic_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -61,8 +62,7 @@ class SettingsScreen extends StatelessWidget {
             leading: const Icon(Icons.refresh),
             title: Text(t.refetchConfigs),
             onTap: () async {
-              final f = await app.refreshConfigs();
-              if (f == null) await app.pingAll();
+              final f = await app.refreshServerList();
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 // «به‌روز شد» فقط وقتی واقعاً از سرور آمده باشد
@@ -99,6 +99,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
               );
             },
+          ),
+          ListTile(
+            leading: const Icon(Icons.receipt_long),
+            title: Text(t.diagnostics),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => DiagnosticScreen(version: app.appVersion),
+            )),
           ),
           const Divider(),
           Padding(

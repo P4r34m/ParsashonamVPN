@@ -292,6 +292,19 @@ class TelegramBotTest extends TestCase
         $this->assertSame([11, 5], array_column($this->sent('sendMessage'), 'message_thread_id'));
     }
 
+    public function test_shared_bot_sends_once_to_explicit_topic_and_never_polls(): void
+    {
+        $this->forumReady();
+        AppSetting::current()->update(['telegram_thread_id' => '37', 'telegram_admin_ids' => null]);
+        TelegramSettings::flush();
+        $this->poll();
+        $this->assertEmpty($this->sent('getUpdates'));
+        $this->assertEmpty($this->sent('deleteWebhook'));
+        app(TelegramNotifier::class)->testSaved();
+        $this->critical('ads');
+        $this->assertSame([37, 37], array_column($this->sent('sendMessage'), 'message_thread_id'));
+    }
+
     public function test_a_deleted_topic_is_recreated_once_and_the_alert_retried(): void
     {
         $this->forumReady();

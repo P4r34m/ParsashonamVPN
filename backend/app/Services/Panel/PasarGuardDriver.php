@@ -90,6 +90,7 @@ class PasarGuardDriver implements PanelDriver
         ?int $dataLimitBytes = null,
         ?string $status = null,
         bool $clearExpire = false,
+        ?array $groupIds = null,
     ): PanelUser {
         // در پاسارگارد فیلدِ غایب یعنی «دست نزن»؛ پس فقط آنچه داده شده فرستاده می‌شود.
         // expire=0 یعنی بی‌انقضا و فقط با clearExpire صریح فرستاده می‌شود.
@@ -97,6 +98,7 @@ class PasarGuardDriver implements PanelDriver
             'expire'     => $clearExpire ? 0 : $expiresAt?->getTimestamp(),
             'data_limit' => $dataLimitBytes,
             'status'     => $status,
+            'group_ids'  => $groupIds,
         ], static fn ($v) => $v !== null);
 
         return $this->toUser($this->json(
@@ -299,6 +301,7 @@ class PasarGuardDriver implements PanelDriver
             // پاسارگارد ISO برمی‌گرداند ولی نسخه‌های قدیمی‌تر عدد یونیکس می‌دادند
             expiresAt: $this->parseExpire($expire),
             subscriptionUrl: $d['subscription_url'] ?? null,
+            groupIds: is_array($d['group_ids'] ?? null) ? array_map('intval', $d['group_ids']) : null,
             hwidLimit: isset($d['hwid_limit']) ? (int) $d['hwid_limit'] : null,
         );
     }

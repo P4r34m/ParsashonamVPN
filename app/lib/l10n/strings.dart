@@ -38,6 +38,10 @@ class S {
     required this.addTileUnsupported,
     required this.securityNote,
     required this.language,
+    required this.diagnostics,
+    required this.copyReport,
+    required this.reportCopied,
+    required this.directUnavailable,
     required this.languageSystem,
     required this.updateAvailable,
     required this.updateRequired,
@@ -154,6 +158,10 @@ class S {
   final String addTileUnsupported;
   final String securityNote;
   final String language;
+  final String diagnostics;
+  final String copyReport;
+  final String reportCopied;
+  final String directUnavailable;
   final String languageSystem;
 
   // --- گیت‌های بروزرسانی و نگهداری ---
@@ -308,6 +316,10 @@ class S {
     securityNote: 'کانفیگ‌ها به‌صورت رمزنگاری‌شده (double-DH) از سرور دریافت می‌شوند و '
         'پینگ هر سرور روی همین دستگاه اندازه‌گیری می‌شود.',
     language: 'زبان',
+    diagnostics: 'گزارش عیب‌یابی',
+    copyReport: 'کپی گزارش',
+    reportCopied: 'گزارش کپی شد',
+    directUnavailable: 'ارتباط مستقیم برقرار نشد. وای‌فای یا دیتای گوشی را بررسی کن. اگر VPN دیگری روشن است، این اپ را در تنظیمات آن مستثنا کن.',
     languageSystem: 'زبان سیستم',
     updateAvailable: 'نسخه‌ی جدیدی موجود است',
     updateRequired: 'برای ادامه باید اپ را بروزرسانی کنید.',
@@ -445,6 +457,10 @@ class S {
     securityNote: 'Configs are delivered encrypted (double-DH) from the server, and each '
         'server is pinged from this device.',
     language: 'Language',
+    diagnostics: 'Diagnostic log',
+    copyReport: 'Copy report',
+    reportCopied: 'Report copied',
+    directUnavailable: 'Direct connection failed. Check Wi-Fi or mobile data. If another VPN is on, exclude this app in its settings.',
     languageSystem: 'System language',
     updateAvailable: 'A new version is available',
     updateRequired: 'You must update the app to continue.',

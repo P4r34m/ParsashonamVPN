@@ -42,6 +42,22 @@ class _ServerListScreenState extends State<ServerListScreen> {
     });
   }
 
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      final app = context.read<AppState>();
+      final failure = await app.refreshServerList();
+      if (mounted && failure != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure.message(S.of(context)))));
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -59,27 +75,16 @@ class _ServerListScreenState extends State<ServerListScreen> {
         title: Text(s.chooseServer),
         actions: [
           IconButton(
-            icon: app.pinging
+            icon: _refreshing
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.refresh),
-            onPressed: app.pinging ? null : app.pingAll,
-            tooltip: s.pingTest,
+            onPressed: _refreshing ? null : _refresh,
+            tooltip: s.refetchConfigs,
           ),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async {
-          // refreshConfigs هرگز پرتاب نمی‌کند؛ نتیجه‌اش را خودمان اعلام می‌کنیم.
-          final f = await app.refreshConfigs();
-          if (!context.mounted) return;
-          if (f != null && f.kind != FailureKind.noServers) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              // با کش: خطای شبکه = «همان فهرست قبلی»؛ علت قابل‌اقدام = خودِ علت
-              content: Text(app.configsStale && f.isNetwork ? s.refreshKeptOldList : f.message(s)),
-            ));
-          }
-          await app.pingAll();
-        },
+        onRefresh: _refresh,
         child: app.servers.isEmpty
             ? ListView(children: [
                 const SizedBox(height: 160),
