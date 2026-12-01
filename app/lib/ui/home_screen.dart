@@ -11,6 +11,7 @@ import '../services/settings_service.dart';
 import 'widgets/update_notice.dart' show UpdateAppBarButton;
 import 'server_list_screen.dart';
 import 'settings_screen.dart';
+import 'support_chat_screen.dart';
 import 'widgets/banner_ad_widget.dart';
 import 'widgets/connect_button.dart';
 import 'widgets/failure_view.dart';
@@ -90,6 +91,19 @@ class HomeScreen extends StatelessWidget {
                           ),
                   ),
                 ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.chat_bubble_outline_rounded),
+                  label: Text(S.of(context).supportTitle),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => SupportChatScreen(chat: app.supportChat),
+                  )),
+                ),
               ),
             ),
             if (app.ads.enabled) BannerAdWidget(ads: app.ads),

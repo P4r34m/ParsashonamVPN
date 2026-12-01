@@ -79,15 +79,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         builder: (context, _) {
           final rows = chat.messages.reversed.toList();
           return Scaffold(
-            appBar: AppBar(
-                title: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(t.supportTitle),
-                  if (chat.alias != null)
-                    Text(chat.alias!,
-                        style: Theme.of(context).textTheme.labelMedium),
-                ])),
+            appBar: AppBar(title: Text(t.supportTitle)),
             body: SafeArea(
                 child: Column(children: [
               if (chat.refreshFailed)

@@ -1,9 +1,17 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freevpn/security/secure_config_client.dart';
 import 'package:freevpn/services/support_chat.dart';
-import 'package:freevpn/ui/support_chat_screen.dart';
+import 'package:freevpn/services/ads_service.dart';
+import 'package:freevpn/services/ping_service.dart';
+import 'package:freevpn/services/settings_service.dart';
+import 'package:freevpn/services/vpn_connection_service.dart';
+import 'package:freevpn/state/app_state.dart';
+import 'package:freevpn/ui/home_screen.dart';
+import 'package:freevpn/ui/settings_screen.dart';
 
 class _Client extends Fake implements SecureConfigClient {
   String device = 'first';
@@ -86,9 +94,29 @@ void main() {
       'a user can compose a report and see a support reply in the conversation',
       (tester) async {
     final api = _Client();
-    final chat = SupportChat(api);
-    await tester.pumpWidget(MaterialApp(home: SupportChatScreen(chat: chat)));
+    final app = AppState(
+      configClient: api,
+      settingsService: SettingsService(Dio()),
+      ads: AdsService(),
+      vpn: VpnConnectionService(),
+      pingService: PingService((_) async => -1),
+    );
+    await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
+      value: app,
+      child: const MaterialApp(home: HomeScreen()),
+    ));
+    final report = find.text('Report a problem');
+    expect(report.hitTestable(), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(report, findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(report);
+    await tester.pumpAndSettle();
+    expect(app.supportChat.alias, 'یار ۱');
+    expect(find.text('یار ۱'), findsNothing);
     await tester.enterText(find.byType(TextField), 'Connection problem');
     await tester.pump();
     await tester.tap(find.byTooltip('Send message'));
@@ -99,5 +127,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Which configuration?'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+    app.dispose();
   });
 }
