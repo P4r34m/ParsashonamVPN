@@ -323,6 +323,17 @@ class S {
   String get tutorialListError => this == S.fa ? 'فهرست آموزش‌ها دریافت نشد.' : 'Could not load tutorials.';
   String get tutorialPlayError => this == S.fa ? 'ویدیو در دسترس نیست.' : 'This video is unavailable.';
   String get moreTutorials => this == S.fa ? 'آموزش‌های بیشتر' : 'More tutorials';
+  String get routingTitle => this == S.fa ? 'مسیریابی برنامه‌ها' : 'Per-app routing';
+  String get routingSave => this == S.fa ? 'ذخیره' : 'Save';
+  String get routingOff => this == S.fa ? 'خاموش' : 'Off';
+  String get routingOffHint => this == S.fa ? 'VPN طبق روال عادی برای همهٔ برنامه‌ها وصل می‌شود.' : 'Use the normal VPN connection for all apps.';
+  String get routingOnlyHint => this == S.fa ? 'فقط برنامه‌هایی که انتخاب می‌کنید از VPN استفاده می‌کنند. حداقل یک برنامه انتخاب کنید.' : 'Only selected apps use the VPN. Select at least one app.';
+  String get routingBypassHint => this == S.fa ? 'برنامه‌هایی که انتخاب می‌کنید مستقیم به اینترنت وصل می‌شوند. بقیه از VPN استفاده می‌کنند.' : 'Selected apps connect directly to the internet. Other apps use the VPN.';
+  String get routingSearch => this == S.fa ? 'جست‌وجوی نام برنامه یا بسته' : 'Search by app or package name';
+  String get routingEmpty => this == S.fa ? 'برنامه‌ای پیدا نشد.' : 'No apps found.';
+  String get routingMissing => this == S.fa ? 'اکنون در فهرست گوشی نیست' : 'Currently unavailable on this device';
+  String get routingSaved => this == S.fa ? 'ذخیره شد. از اتصال بعدی اعمال می‌شود.' : 'Saved. Applies the next time the VPN connects.';
+  String get routingNeedApp => this == S.fa ? 'در تنظیمات مسیریابی برنامه‌ها، حداقل یک برنامهٔ نصب‌شده برای OnlyApp انتخاب کنید.' : 'In per-app routing settings, select at least one installed app for OnlyApp.';
   String get privacyTitle => this == S.fa ? 'حریم خصوصی' : 'Privacy';
   String get privacySummary => this == S.fa
       ? 'برای مدیریت اشتراک، اپ شناسهٔ دستگاهِ مخصوص این برنامه، نسخهٔ نصب‌شده و درخواست‌های سرویس را به سرور Parsashonam VPN می‌فرستد. پیام‌های چت در تاریخچهٔ پشتیبانی ذخیره می‌شوند و تیم پشتیبانی در پنل و تلگرام آن‌ها را می‌بیند. در صورت درخواست لاگ، پیش از ارسال می‌توانید متن گزارش را ببینید و دربارهٔ ارسال تصمیم بگیرید. اگر تبلیغات فعال باشد، ارائه‌دهندهٔ تبلیغات Google AdMob است.'

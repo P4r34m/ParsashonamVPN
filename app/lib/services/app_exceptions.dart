@@ -71,6 +71,7 @@ enum VpnFault {
   /// لینک کانفیگ سرور قابل parse نبود.
   badConfig,
   unencrypted,
+  noSelectedApps,
 
   /// هسته یا سرویس VPN بالا نیامد.
   startFailed,

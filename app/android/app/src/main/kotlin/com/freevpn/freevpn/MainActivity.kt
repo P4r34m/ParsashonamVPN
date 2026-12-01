@@ -42,6 +42,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        registerAppRouting(flutterEngine.dartExecutor.binaryMessenger)
         registerTutorialPlayer(flutterEngine.dartExecutor.binaryMessenger)
         registerAppUpdate(flutterEngine.dartExecutor.binaryMessenger)
         runCatching { DiagnosticCleanup.schedule(applicationContext) }
@@ -97,9 +98,6 @@ class MainActivity : FlutterActivity() {
                                     remark = call.argument<String>("remark") ?: "",
                                     config = call.argument<String>("config") ?: "",
                                     premium = call.argument<Boolean>("premium") ?: false,
-                                    blockedApps = ArrayList(
-                                        call.argument<List<String>>("blockedApps") ?: emptyList()
-                                    ),
                                     bypassSubnets = ArrayList(
                                         call.argument<List<String>>("bypassSubnets") ?: emptyList()
                                     ),

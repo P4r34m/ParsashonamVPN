@@ -35,7 +35,6 @@ class TileBridge {
     required String remark,
     required String config,
     required bool premium,
-    List<String> blockedApps = const [],
     List<String> bypassSubnets = const [],
   }) async {
     if (!_supported) return;
@@ -44,7 +43,6 @@ class TileBridge {
         'remark': remark,
         'config': config,
         'premium': premium,
-        'blockedApps': blockedApps,
         'bypassSubnets': bypassSubnets,
       });
     } catch (e) {

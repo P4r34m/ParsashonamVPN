@@ -1,4 +1,9 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import 'app_routing.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_v2ray/flutter_v2ray.dart';
@@ -115,6 +120,16 @@ class VpnConnectionService {
       throw VpnException(VpnFault.badConfig, e);
     }
 
+    if (Platform.isAndroid && blockedApps == null && allowedApps == null) {
+      try {
+        final rules = await AppRouting.active();
+        blockedApps = rules.blocked;
+        allowedApps = rules.allowed;
+      } on PlatformException catch (error) {
+        throw VpnException(error.code == 'NO_SELECTED_APPS' ? VpnFault.noSelectedApps : VpnFault.startFailed);
+      }
+    }
+
     _clearStopping();
     final pending = _pending = Completer<void>();
     // اگر خطا پیش از await پایین برسد، «unhandled» نشود (await بعدی باز هم آن را می‌گیرد)
@@ -158,7 +173,6 @@ class VpnConnectionService {
       remark: remark,
       config: fullConfig,
       premium: server.premium,
-      blockedApps: blockedApps ?? const [],
     ));
   }
 

@@ -5,6 +5,7 @@ import '../l10n/strings.dart';
 import '../services/tile_bridge.dart';
 import '../state/app_state.dart';
 import 'diagnostic_screen.dart';
+import 'app_routing_screen.dart';
 import 'widgets/share_app.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -68,6 +69,17 @@ class SettingsScreen extends StatelessWidget {
                   _ => f.message(t),
                 }),
               ));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.alt_route),
+            title: Text(t.routingTitle),
+            onTap: () async {
+              final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                  builder: (_) => const AppRoutingScreen()));
+              if (saved == true && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.routingSaved)));
+              }
             },
           ),
           ListTile(

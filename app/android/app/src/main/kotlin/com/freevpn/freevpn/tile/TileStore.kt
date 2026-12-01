@@ -19,7 +19,6 @@ internal data class LastServer(
     val remark: String,
     val config: String,
     val premium: Boolean,
-    val blockedApps: ArrayList<String>,
     val bypassSubnets: ArrayList<String>,
 )
 
@@ -59,7 +58,7 @@ internal object TileStore {
             .putString(K_CONFIG, s.config)
             .putBoolean(K_VERIFIED, true)
             .putBoolean(K_PREMIUM, s.premium)
-            .putString(K_BLOCKED, JSONArray(s.blockedApps as List<*>).toString())
+            .remove(K_BLOCKED) // Routing preferences are independent of saved servers.
             .putString(K_BYPASS, JSONArray(s.bypassSubnets as List<*>).toString())
             .apply()
     }
@@ -85,7 +84,6 @@ internal object TileStore {
             remark = p.getString(K_REMARK, "") ?: "",
             config = config,
             premium = p.getBoolean(K_PREMIUM, false),
-            blockedApps = jsonToList(p.getString(K_BLOCKED, null)),
             bypassSubnets = jsonToList(p.getString(K_BYPASS, null)),
         )
     }

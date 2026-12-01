@@ -148,14 +148,21 @@ public class V2rayVPNService extends VpnService implements V2rayServicesListener
                 try {
                     builder.addAllowedApplication(v2rayConfig.ALLOWED_APPS.get(i));
                     allowedCount++;
-                } catch (Exception e) {
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) {
                     // بسته حذف یا غیرفعال شده؛ نادیده بگیر تا کل اتصال خراب نشود
-                    Log.e(V2rayVPNService.class.getSimpleName(), "allowed app not installed => " + v2rayConfig.ALLOWED_APPS.get(i));
+
                 }
             }
             if (allowedCount == 0) {
                 // هیچ‌کدام نصب نبودند: تونلی که هیچ اپی داخلش نیست بی‌معنی است.
-                Log.e(V2rayVPNService.class.getSimpleName(), "allow-list resolved to zero apps => tunnel would carry nothing");
+                // An empty Android allow-list captures every app. Abort if the selected
+                // packages disappeared between the eligibility check and establish().
+                TunnelEvents.record(this, TunnelEvents.Event.TUN_START_FAILED);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    V2rayCoreManager.getInstance().stopCore();
+                    stopSelf();
+                });
+                return;
             }
         } else {
             // The daemon resolves the outbound server while establishing TUN.

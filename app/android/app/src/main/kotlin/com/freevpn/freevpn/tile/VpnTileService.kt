@@ -13,6 +13,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
+import com.freevpn.freevpn.AppRouting
 import com.freevpn.freevpn.MainActivity
 import com.freevpn.freevpn.R
 import com.github.blueboytm.flutter_v2ray.v2ray.V2rayController
@@ -90,11 +91,13 @@ class VpnTileService : TileService() {
                 resources.getIdentifier("ic_stat_logo", "drawable", packageName)
             AppConfigs.NOTIFICATION_DISCONNECT_BUTTON_NAME = getString(R.string.qs_disconnect)
 
+            val (blocked, allowed) = AppRouting.load(this).active(this)
             V2rayController.StartV2ray(
                 applicationContext,
                 saved!!.remark,
                 saved.config,
-                saved.blockedApps,
+                blocked,
+                allowed,
                 saved.bypassSubnets,
             )
             TileStore.writeState(this, TunnelState.CONNECTING)
