@@ -18,7 +18,7 @@ class ShadowSocksURL extends V2RayURL {
         raw += "=" * (4 - raw.length % 4);
       }
       try {
-        final methodpass = utf8.decode(base64Decode(raw));
+        final methodpass = utf8.decode(base64.decode(base64.normalize(raw)));
         method = methodpass.split(':')[0];
         password = methodpass.substring(method.length + 1);
       } catch (_) {}
@@ -48,6 +48,13 @@ class ShadowSocksURL extends V2RayURL {
       );
     }
   }
+
+  @override
+  bool get encryptsPayload => const {
+    'aes-128-gcm', 'aes-256-gcm', 'chacha20-poly1305', 'chacha20-ietf-poly1305',
+    'xchacha20-poly1305', 'xchacha20-ietf-poly1305',
+    '2022-blake3-aes-128-gcm', '2022-blake3-aes-256-gcm', '2022-blake3-chacha20-poly1305',
+  }.contains(method.toLowerCase());
 
   @override
   String get address => uri.host;

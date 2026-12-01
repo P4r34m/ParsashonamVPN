@@ -113,7 +113,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ),
-            if (app.ads.enabled) BannerAdWidget(ads: app.ads),
+            if (app.ads.enabled) BannerAdWidget(key: ValueKey(app.ads.generation), ads: app.ads),
           ],
         ),
       ),

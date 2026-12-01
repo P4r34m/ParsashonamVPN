@@ -83,15 +83,77 @@ class _Slot {
   bool dirty;
 }
 
+/// Keep an explicit choice on this installation. A new consent starts a new
+/// queue so events recorded before the choice can never be uploaded.
+class UsagePreferences extends ChangeNotifier {
+  UsagePreferences(this.report);
+  final Future<bool> Function(List<Map<String, int>>) report;
+  static const _storage = FlutterSecureStorage();
+  static const _preference = 'usage_consent_v1';
+  AppUsageMonitor? _monitor;
+  bool busy = true;
+  bool _disposed = false;
+  bool get enabled => _monitor != null;
+
+  Future<void> restore() async {
+    try {
+      final consent = await _storage.read(key: _preference);
+      await _storage.delete(key: 'app_usage_slots_v1');
+      if (!_disposed && consent != null) {
+        final monitor = _monitor = AppUsageMonitor(report, consent);
+        await monitor.start();
+      }
+    } catch (_) {
+      // A failure reading consent leaves optional reporting off.
+    } finally {
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> choose(bool on) async {
+    if (busy || enabled == on) return;
+    busy = true;
+    notifyListeners();
+    try {
+      if (on) {
+        final session = DateTime.now().microsecondsSinceEpoch.toString();
+        await _storage.write(key: _preference, value: session);
+        if (_disposed) return;
+        final monitor = _monitor = AppUsageMonitor(report, session);
+        await monitor.start();
+      } else {
+        await _storage.delete(key: _preference);
+        final old = _monitor;
+        _monitor = null;
+        old?.stop();
+        await old?.erase();
+      }
+    } finally {
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _monitor?.stop();
+    super.dispose();
+  }
+}
+
 /// Count actual entries to the foreground. A transient loss of focus (such
 /// as pulling down the notification shade) pauses time without adding an open.
 class AppUsageMonitor with WidgetsBindingObserver {
-  AppUsageMonitor(this.report);
+  AppUsageMonitor(this.report, String session) : _key = 'usage_slots_$session';
   final Future<bool> Function(List<Map<String, int>>) report;
   final _counters = UsageCounters();
   final _clock = Stopwatch();
   static const _storage = FlutterSecureStorage();
-  static const _key = 'app_usage_slots_v1';
+  final String _key;
+  bool _stopped = false;
+  Future<void>? _pendingWrite;
   bool _newEntry = true;
   bool _sending = false;
   bool _writing = false;
@@ -105,6 +167,7 @@ class AppUsageMonitor with WidgetsBindingObserver {
     } catch (_) {
       // Telemetry cannot prevent the app from launching.
     }
+    if (_stopped) return;
     WidgetsBinding.instance.addObserver(this);
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != null) didChangeAppLifecycleState(state);
@@ -147,6 +210,19 @@ class AppUsageMonitor with WidgetsBindingObserver {
     }
   }
 
+  void stop() {
+    _stopped = true;
+    _clock.stop();
+    _timer?.cancel();
+    _startupRetry?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+  }
+
+  Future<void> erase() async {
+    await _pendingWrite;
+    await _storage.delete(key: _key);
+  }
+
   void _checkpoint() {
     final now = DateTime.now().millisecondsSinceEpoch;
     _counters.foreground(now, _clock.elapsedMilliseconds);
@@ -159,9 +235,10 @@ class AppUsageMonitor with WidgetsBindingObserver {
     if (_writing) return;
     _writing = true;
     try {
-      while (_writeAgain) {
+      while (_writeAgain && !_stopped) {
         _writeAgain = false;
-        await _storage.write(key: _key, value: _counters.encode());
+        _pendingWrite = _storage.write(key: _key, value: _counters.encode());
+        await _pendingWrite;
       }
     } catch (_) {
       // The in-memory counters are still available for the next sync.
@@ -175,7 +252,7 @@ class AppUsageMonitor with WidgetsBindingObserver {
     _sending = true;
     try {
       var batch = _counters.batch();
-      while (batch.isNotEmpty) {
+      while (!_stopped && batch.isNotEmpty) {
         if (!await report(batch)) return;
         _counters.acknowledge(batch);
         await _save();

@@ -8,6 +8,7 @@ plugins {
 }
 
 val signingFile = rootProject.file("key.properties")
+val stagingSigning = providers.gradleProperty("useStagingDebugSigner").orNull == "true"
 val signingProperties = Properties()
 if (signingFile.isFile) {
     signingFile.inputStream().use { signingProperties.load(it) }
@@ -47,7 +48,11 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (signingFile.isFile) "release" else "debug")
+            signingConfig = when {
+                signingFile.isFile -> signingConfigs.getByName("release")
+                stagingSigning -> signingConfigs.getByName("debug")
+                else -> null
+            }
         }
     }
 
@@ -58,6 +63,14 @@ android {
             // پیش‌فرض AGP (extractNativeLibs=false) لایبرری‌ها را استخراج نمی‌کند و
             // nativeLibraryDir خالی می‌ماند → تونل «وصل» می‌شود ولی هیچ ترافیکی رد نمی‌شود.
             useLegacyPackaging = true
+        }
+    }
+}
+
+tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
+    doFirst {
+        check(signingFile.isFile || stagingSigning) {
+            "Set android/key.properties for release signing or explicitly select the staging signer."
         }
     }
 }

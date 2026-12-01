@@ -323,6 +323,15 @@ class S {
   String get tutorialListError => this == S.fa ? 'فهرست آموزش‌ها دریافت نشد.' : 'Could not load tutorials.';
   String get tutorialPlayError => this == S.fa ? 'ویدیو در دسترس نیست.' : 'This video is unavailable.';
   String get moreTutorials => this == S.fa ? 'آموزش‌های بیشتر' : 'More tutorials';
+  String get privacyTitle => this == S.fa ? 'حریم خصوصی' : 'Privacy';
+  String get privacySummary => this == S.fa
+      ? 'برای مدیریت اشتراک، اپ شناسهٔ دستگاهِ مخصوص این برنامه، نسخهٔ نصب‌شده و درخواست‌های سرویس را به سرور Parsashonam VPN می‌فرستد. پیام‌های چت در تاریخچهٔ پشتیبانی ذخیره می‌شوند و تیم پشتیبانی در پنل و تلگرام آن‌ها را می‌بیند. در صورت درخواست لاگ، پیش از ارسال می‌توانید متن گزارش را ببینید و دربارهٔ ارسال تصمیم بگیرید. اگر تبلیغات فعال باشد، ارائه‌دهندهٔ تبلیغات Google AdMob است.'
+      : 'To manage your subscription, the app sends an app-specific device identifier, the installed version and service requests to the Parsashonam VPN server. Chat messages are stored in support history and are visible to support staff in the web panel and Telegram. When support asks for diagnostics, you can review the report and choose whether to send it. When ads are enabled, they are provided by Google AdMob.';
+  String get adPrivacy => this == S.fa ? 'انتخاب‌های حریم خصوصی تبلیغات' : 'Advertising privacy choices';
+  String get usageChoice => this == S.fa ? 'ارسال آمار استفاده' : 'Share usage statistics';
+  String get usageDetail => this == S.fa ? 'ارسال تعداد دفعات باز کردن برنامه و مدت حضور در آن به سرور اپ برای تحلیل استفاده.' : 'Send app opens and time spent in the app to the app server for usage analytics.';
+  String get preferenceSaveError => this == S.fa ? 'تنظیمات ذخیره نشد. دوباره تلاش کنید.' : 'Could not save your preference. Try again.';
+  String get unencryptedTunnel => this == S.fa ? 'این کانفیگ رمزنگاری امن ندارد. کانفیگ دیگری انتخاب کنید.' : 'This configuration does not provide secure encryption. Choose another configuration.';
   String get diagnosticRequest => this == S.fa ? 'درخواست گزارش عیب‌یابی' : 'Diagnostic report request';
   String diagnosticPurpose(String levels) => this == S.fa
       ? 'پشتیبانی برای بررسی مشکل اتصال شما، رویدادهای «$levels» را از ۲۴ ساعت اخیر Parsashonam VPN درخواست کرده است.'

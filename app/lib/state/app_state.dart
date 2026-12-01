@@ -10,6 +10,7 @@ import '../security/secure_config_client.dart';
 import '../services/ads_service.dart';
 import '../services/app_exceptions.dart';
 import '../services/app_failure.dart';
+import '../services/app_usage.dart';
 import '../services/support_chat.dart';
 import '../services/config_cache.dart';
 import '../services/diagnostic_log.dart';
@@ -43,6 +44,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   final SecureConfigClient configClient;
+  late final usage = UsagePreferences(configClient.reportUsage);
   late final supportChat = SupportChat(configClient);
   final SettingsService settingsService;
   final VpnConnectionService vpn;
@@ -330,6 +332,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!_observerAdded) {
       WidgetsBinding.instance.addObserver(this);
       _observerAdded = true;
+      unawaited(usage.restore());
       unawaited(checkExternalVpn());
       _lifecycle = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
     }
@@ -422,13 +425,32 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (_deferredStarted) return;
     _deferredStarted = true;
     await _settingsReady.future;
-    await _guard(ads.init(settings), 'ads.init');
+    unawaited(_initAds());
     await _guard(vpn.init(), 'vpn.init');
     // تستِ واقعی به هسته (فایل‌های geo) نیاز دارد که همین حالا آماده شد
     if (!_vpnReady.isCompleted) _vpnReady.complete();
     notifyListeners(); // حالا بنر تبلیغ می‌تواند ظاهر شود
     // دورِ در جریان (اگر هست) خودش منتظرِ همین بود و تستِ واقعی را ادامه می‌دهد
     unawaited(pingAll());
+  }
+
+  Future<void> _initAds() async {
+    try {
+      await ads.init(settings);
+    } catch (_) {
+      // The VPN works independently of the ad SDK and its consent service.
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> reviewAdPrivacy() async {
+    final pending = ads.reviewPrivacy();
+    notifyListeners();
+    try {
+      await pending;
+    } finally {
+      if (!_disposed) notifyListeners();
+    }
   }
 
   final Completer<void> _vpnReady = Completer<void>();
@@ -927,7 +949,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       keepGoing: () => _tunnelIdle && identical(snapshot, servers),
       shouldTest: _mayRealTest,
       onEach: (s, ms) {
-        // عمداً مانده: تنها راهِ دیدنِ نتیجه‌ی تستِ واقعی روی گوشی
         tested++;
         if (ms >= 0) passed++;
         if (PingService.untested(ms)) {
@@ -938,7 +959,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           notifyListeners();
           return;
         }
-        debugPrint('[real] ${s.name}: ${ms < 0 ? 'FAIL' : '$ms ms'}');
         _realByUri[s.uri] = (ms: ms, at: DateTime.now());
         notifyListeners();
       },
@@ -992,7 +1012,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// فقط در لاگ گم می‌شد.
   Future<void> toggleConnection() async {
     if (isConnected || isConnecting) {
+      final wasConnected = isConnected;
       await _disconnect();
+      if (wasConnected && conn == ConnState.disconnected && !_inBackground) {
+        await _guard(ads.showInterstitial(), 'ads.interstitial');
+      }
       return;
     }
     if (busy || _adOnScreen) return;
@@ -1054,8 +1078,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           _notify(const AppFailure(FailureKind.premiumNeedsAd));
           return;
         }
-      } else {
-        await ads.showInterstitial();
       }
 
       selected = target;
@@ -1082,6 +1104,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
+    usage.dispose();
     if (_observerAdded) WidgetsBinding.instance.removeObserver(this);
     _stopConnectedPing();
     vpn.state.removeListener(_onConn);

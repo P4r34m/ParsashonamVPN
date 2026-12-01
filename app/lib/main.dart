@@ -18,7 +18,6 @@ import 'services/ads_service.dart';
 import 'services/diagnostic_log.dart';
 import 'services/app_update_service.dart';
 import 'services/app_failure.dart';
-import 'services/app_usage.dart';
 import 'services/ping_service.dart';
 import 'services/settings_service.dart';
 import 'services/vpn_connection_service.dart';
@@ -63,6 +62,10 @@ Future<void> main() async {
     return;
   }
 
+  if (kReleaseMode && Uri.tryParse(AppConfig.apiBaseUrl)?.scheme != 'https') {
+    runApp(const StartupFailureApp(AppFailure(FailureKind.appDamaged)));
+    return;
+  }
   final dio = AppConfig.certPins.isEmpty
       ? Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl))
       : buildPinnedDio(baseUrl: AppConfig.apiBaseUrl, pinsSha256B64: AppConfig.certPins);
@@ -73,6 +76,7 @@ Future<void> main() async {
 
   // بدون سقف زمانی، یک شبکه‌ی بی‌جواب کاربر را تا تایم‌اوت TCP سیستم‌عامل
   // روی صفحه‌ی اسپلش نگه می‌دارد (روی هر دو شاخه‌ی pinned و ساده اعمال می‌شود).
+  dio.options.followRedirects = false;
   dio.options.connectTimeout = const Duration(seconds: 8);
   dio.options.receiveTimeout = const Duration(seconds: 12);
   dio.options.sendTimeout = const Duration(seconds: 12);
@@ -90,8 +94,6 @@ Future<void> main() async {
     integrity: DevIntegrityProvider(), // production: Play Integrity واقعی
     appVersion: appVersion,
   );
-
-  AppUsageMonitor(client.reportUsage).start();
 
   final vpn = VpnConnectionService();
   final app = AppState(

@@ -1,6 +1,8 @@
 package com.freevpn.freevpn
 
 import android.content.ClipData
+import android.content.pm.PackageManager
+import android.content.pm.PackageInfo
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,6 +12,20 @@ import androidx.core.content.pm.PackageInfoCompat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+
+@Suppress("DEPRECATION")
+private fun trustedUpdate(installed: PackageInfo, candidate: PackageInfo): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+        val current = installed.signatures?.toSet().orEmpty()
+        return current.isNotEmpty() && candidate.signatures?.toSet() == current
+    }
+    val current = installed.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+    val next = candidate.signingInfo ?: return false
+    if (current.isEmpty()) return false
+    if (next.apkContentsSigners?.toSet() == current) return true
+    return current.size == 1 && !next.hasMultipleSigners() &&
+        next.signingCertificateHistory?.contains(current.single()) == true
+}
 
 internal fun MainActivity.registerAppUpdate(messenger: BinaryMessenger) {
     val updates = File(cacheDir, "app-update")
@@ -47,11 +63,14 @@ internal fun MainActivity.registerAppUpdate(messenger: BinaryMessenger) {
                     result.success(apk.path)
                 }
                 "install" -> {
-                    val candidate = packageManager.getPackageArchiveInfo(apk.path, 0)
-                    val installed = packageManager.getPackageInfo(packageName, 0)
+                    @Suppress("DEPRECATION")
+                    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+                        PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+                    val candidate = packageManager.getPackageArchiveInfo(apk.path, flags)
+                    val installed = packageManager.getPackageInfo(packageName, flags)
                     require(candidate != null && candidate.packageName == packageName &&
                         PackageInfoCompat.getLongVersionCode(candidate) >
-                        PackageInfoCompat.getLongVersionCode(installed))
+                        PackageInfoCompat.getLongVersionCode(installed) && trustedUpdate(installed, candidate))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                         !packageManager.canRequestPackageInstalls()) {
                         startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

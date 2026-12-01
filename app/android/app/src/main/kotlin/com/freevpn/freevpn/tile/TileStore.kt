@@ -37,6 +37,7 @@ internal object TileStore {
 
     private const val K_REMARK = "remark"
     private const val K_CONFIG = "config"
+    private const val K_VERIFIED = "verified_transport_v1"
     private const val K_PREMIUM = "premium"
     private const val K_BLOCKED = "blocked_apps"
     private const val K_BYPASS = "bypass_subnets"
@@ -56,6 +57,7 @@ internal object TileStore {
         prefs(c).edit()
             .putString(K_REMARK, s.remark)
             .putString(K_CONFIG, s.config)
+            .putBoolean(K_VERIFIED, true)
             .putBoolean(K_PREMIUM, s.premium)
             .putString(K_BLOCKED, JSONArray(s.blockedApps as List<*>).toString())
             .putString(K_BYPASS, JSONArray(s.bypassSubnets as List<*>).toString())
@@ -65,13 +67,18 @@ internal object TileStore {
     /** سرورِ ذخیره‌شده دیگر معتبر نیست (مثلاً بعد از چرخش UUIDها)؛ تایل با آن وصل نشود. */
     fun clearLastServer(c: Context) {
         prefs(c).edit()
-            .remove(K_REMARK).remove(K_CONFIG).remove(K_PREMIUM)
+            .remove(K_VERIFIED).remove(K_REMARK).remove(K_CONFIG).remove(K_PREMIUM)
             .remove(K_BLOCKED).remove(K_BYPASS)
             .apply()
     }
 
     fun readLastServer(c: Context): LastServer? {
         val p = prefs(c)
+        // Old snapshots may disable certificate checks or contain a plaintext tunnel.
+        if (!p.getBoolean(K_VERIFIED, false)) {
+            if (p.contains(K_CONFIG)) clearLastServer(c)
+            return null
+        }
         val config = p.getString(K_CONFIG, null) ?: return null
         if (config.isBlank()) return null
         return LastServer(

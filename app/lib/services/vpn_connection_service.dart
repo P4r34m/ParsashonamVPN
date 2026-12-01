@@ -109,6 +109,8 @@ class VpnConnectionService {
       final parser = FlutterV2ray.parseFromURL(server.uri);
       remark = parser.remark.isNotEmpty ? parser.remark : server.name;
       fullConfig = parser.getFullConfiguration();
+    } on UnencryptedTunnel {
+      throw const VpnException(VpnFault.unencrypted);
     } catch (e) {
       throw VpnException(VpnFault.badConfig, e);
     }

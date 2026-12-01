@@ -18,16 +18,45 @@ class AdsService {
   InterstitialAd? _interstitial;
   RewardedAd? _rewarded;
 
+  bool privacyOptionsRequired = false;
+  int _generation = 0;
+  int get generation => _generation;
+
   Future<void> init(RemoteSettings settings) async {
-    _enabled = settings.adsEnabled;
     _bannerId = settings.bannerId;
     _interstitialId = settings.interstitialId;
     _rewardedId = settings.rewardedId;
-    if (!_enabled) return;
+    if (!settings.adsEnabled || [_bannerId, _interstitialId, _rewardedId].every((id) => id == null)) return;
 
+    final info = ConsentInformation.instance;
+    final updated = Completer<bool>();
+    info.requestConsentInfoUpdate(ConsentRequestParameters(),
+        () => updated.complete(true), (_) => updated.complete(false));
+    if (!await updated.future) return;
+    privacyOptionsRequired = await info.getPrivacyOptionsRequirementStatus() == PrivacyOptionsRequirementStatus.required;
+    FormError? error;
+    await ConsentForm.loadAndShowConsentFormIfRequired((e) => error = e);
+    if (error == null) await _enableEligibleAds();
+  }
+
+  Future<void> _enableEligibleAds() async {
+    if (!await ConsentInformation.instance.canRequestAds()) return;
     await MobileAds.instance.initialize();
+    _enabled = true;
     _loadInterstitial();
     _loadRewarded();
+  }
+
+  Future<void> reviewPrivacy() async {
+    _enabled = false;
+    _generation++;
+    dispose();
+    _interstitial = null;
+    _rewarded = null;
+    FormError? error;
+    await ConsentForm.showPrivacyOptionsForm((e) => error = e);
+    if (error != null) throw StateError('Advertising privacy options unavailable');
+    await _enableEligibleAds();
   }
 
   bool get enabled => _enabled;
@@ -46,18 +75,20 @@ class AdsService {
   // ---- اینترستیشیال ----
   void _loadInterstitial() {
     if (!_enabled || _interstitialId == null) return;
+    final token = _generation;
     InterstitialAd.load(
       adUnitId: _interstitialId!,
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) => _interstitial = ad,
-        onAdFailedToLoad: (_) => _interstitial = null,
+        onAdLoaded: (ad) => _enabled && token == _generation ? _interstitial = ad : ad.dispose(),
+        onAdFailedToLoad: (_) {},
       ),
     );
   }
 
   /// اینترستیشیال را نشان می‌دهد و پس از بسته شدن باز می‌گردد. اگر آماده نبود، بی‌درنگ باز می‌گردد.
   Future<void> showInterstitial() async {
+    if (!_enabled) return;
     final ad = _interstitial;
     if (ad == null) {
       _loadInterstitial();
@@ -86,12 +117,13 @@ class AdsService {
   // ---- ریواردد ----
   void _loadRewarded() {
     if (!_enabled || _rewardedId == null) return;
+    final token = _generation;
     RewardedAd.load(
       adUnitId: _rewardedId!,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         // دو بارگذاریِ هم‌پوشان: دومی بی dispose جای اولی را نگیرد (نشتِ native)
-        onAdLoaded: (ad) => _rewarded == null ? _rewarded = ad : ad.dispose(),
+        onAdLoaded: (ad) => _enabled && token == _generation && _rewarded == null ? _rewarded = ad : ad.dispose(),
         onAdFailedToLoad: (_) {},
       ),
     );
@@ -171,12 +203,18 @@ class AdsService {
     final timer = Timer(const Duration(seconds: 12), () {
       if (!c.isCompleted) c.complete(null);
     });
+    final token = _generation;
     RewardedAd.load(
       adUnitId: _rewardedId!,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
           timer.cancel();
+          if (!_enabled || token != _generation) {
+            ad.dispose();
+            if (!c.isCompleted) c.complete(null);
+            return;
+          }
           if (!c.isCompleted) {
             c.complete(ad);
           } else if (_rewarded == null) {

@@ -55,6 +55,7 @@ enum FailureKind {
   vpnPermission,
   premiumNeedsAd,
   badServerConfig,
+  unencryptedTunnel,
   vpnStartFailed,
   vpnNoTraffic,
   vpnDropped,
@@ -106,6 +107,7 @@ class AppFailure {
 
   FailureAction get action => switch (kind) {
         FailureKind.outdatedApp || FailureKind.appOutOfSync => FailureAction.update,
+        FailureKind.unencryptedTunnel ||
         FailureKind.badServerConfig ||
         FailureKind.vpnStartFailed ||
         FailureKind.vpnNoTraffic =>
@@ -160,7 +162,7 @@ class AppFailure {
       FailureKind.allServersSilent => 'SRV-SILENT',
       FailureKind.vpnPermission => 'VPN-PERM',
       FailureKind.premiumNeedsAd => 'VPN-AD',
-      FailureKind.badServerConfig => 'VPN-CFG',
+      FailureKind.badServerConfig || FailureKind.unencryptedTunnel => 'VPN-CFG',
       FailureKind.vpnStartFailed => 'VPN-START',
       FailureKind.vpnNoTraffic => 'VPN-DATA',
       FailureKind.vpnDropped => 'VPN-DROP',
@@ -208,6 +210,7 @@ class AppFailure {
         FailureKind.vpnPermission => s.errVpnPermission,
         FailureKind.premiumNeedsAd => s.errPremiumNeedsAd,
         FailureKind.badServerConfig => s.errBadServerConfig,
+        FailureKind.unencryptedTunnel => s.unencryptedTunnel,
         FailureKind.vpnStartFailed => s.errConnectFailedShort,
         FailureKind.vpnNoTraffic => s.errVpnNoTraffic,
         FailureKind.vpnDropped => s.errVpnDropped,
@@ -256,6 +259,7 @@ class AppFailure {
         return switch (e.fault) {
           VpnFault.permissionDenied => FailureKind.vpnPermission,
           VpnFault.badConfig => FailureKind.badServerConfig,
+          VpnFault.unencrypted => FailureKind.unencryptedTunnel,
           VpnFault.startFailed || VpnFault.startTimeout => FailureKind.vpnStartFailed,
           VpnFault.stopFailed => FailureKind.disconnectFailed,
           VpnFault.cancelled => FailureKind.cancelled,
@@ -439,7 +443,7 @@ class AppFailure {
   }
 
   @override
-  String toString() => 'AppFailure($code): ${detail ?? '-'}';
+  String toString() => 'AppFailure($code)';
 }
 
 /// یک پیام یک‌بارمصرف برای snackbar، به‌همراه کاری که «تلاش دوباره» باید بکند.

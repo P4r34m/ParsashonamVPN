@@ -33,7 +33,7 @@ class VmessURL extends V2RayURL {
     super.populateTlsSettings(
       streamSecurity: rawConfig['tls'],
       allowInsecure: allowInsecure,
-      sni: sni,
+      sni: (rawConfig['sni'] as String?)?.isNotEmpty == true ? rawConfig['sni'] : sni,
       fingerprint: fingerprint,
       alpns: rawConfig['alpn'],
       publicKey: null,
@@ -42,6 +42,11 @@ class VmessURL extends V2RayURL {
     );
   }
   late final Map<String, dynamic> rawConfig;
+
+  String get _cipher => (rawConfig['scy']?.isEmpty ?? true) ? security : rawConfig['scy'];
+
+  @override
+  bool get encryptsPayload => const {'auto', 'aes-128-gcm', 'chacha20-poly1305'}.contains(_cipher);
 
   @override
   String get remark => rawConfig['ps'];
@@ -65,9 +70,7 @@ class VmessURL extends V2RayURL {
                 {
                   "id": rawConfig['id'] ?? '',
                   "alterId": int.tryParse(rawConfig['aid'].toString()) ?? 0,
-                  "security": (rawConfig['scy']?.isEmpty ?? true)
-                      ? security
-                      : rawConfig['scy'],
+                  "security": _cipher,
                   "level": level,
                   "encryption": "",
                   "flow": ""

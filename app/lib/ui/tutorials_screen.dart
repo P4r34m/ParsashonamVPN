@@ -5,8 +5,15 @@ import 'package:flutter/services.dart';
 import '../l10n/strings.dart';
 
 class TutorialsScreen extends StatefulWidget {
-  const TutorialsScreen({super.key, required this.dio});
+  const TutorialsScreen({
+    super.key,
+    required this.dio,
+    this.categoryId,
+    this.categoryTitle,
+  });
   final Dio dio;
+  final int? categoryId;
+  final String? categoryTitle;
 
   @override
   State<TutorialsScreen> createState() => _TutorialsScreenState();
@@ -14,7 +21,7 @@ class TutorialsScreen extends StatefulWidget {
 
 class _TutorialsScreenState extends State<TutorialsScreen> {
   static const player = MethodChannel('freevpn/tutorials');
-  final titles = <int, String>{};
+  final titles = <(bool, int), String>{};
   int page = 0;
   int requestedPage = 1;
   bool more = true;
@@ -36,13 +43,29 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
       failed = false;
     });
     try {
-      final result = await widget.dio.get<Map<String, dynamic>>(
+      Response<Map<String, dynamic>> result;
+      try {
+        result = await widget.dio.get<Map<String, dynamic>>(
+          '/api/v1/tutorials/browse',
+          queryParameters: {
+            'page': next,
+            if (widget.categoryId != null) 'category_id': widget.categoryId,
+          },
+        );
+      } on DioException catch (error) {
+        // A newer app may open before the backend deployment is complete.
+        if (widget.categoryId != null || error.response?.statusCode != 404) {
+          rethrow;
+        }
+        result = await widget.dio.get<Map<String, dynamic>>(
           '/api/v1/tutorials',
-          queryParameters: {'page': next});
+          queryParameters: {'page': next},
+        );
+      }
       final body = result.data!;
       final batch = {
         for (final row in body['data'] as List)
-          row['id'] as int: row['title'] as String
+          (row['type'] == 'category', row['id'] as int): row['title'] as String,
       };
       final last = body['last_page'] as int;
       if (!mounted) return;
@@ -61,8 +84,9 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
     if (opening != null) return;
     setState(() => opening = id);
     try {
-      final result =
-          await widget.dio.get<Map<String, dynamic>>('/api/v1/tutorials/$id');
+      final result = await widget.dio.get<Map<String, dynamic>>(
+        '/api/v1/tutorials/$id',
+      );
       final detail = result.data!['data'] as Map;
       final url = Uri.parse(detail['video_url'] as String);
       if (!url.isScheme('https') ||
@@ -81,7 +105,8 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(S.of(context).tutorialPlayError)));
+          SnackBar(content: Text(S.of(context).tutorialPlayError)),
+        );
       }
     } finally {
       if (mounted) setState(() => opening = null);
@@ -93,55 +118,83 @@ class _TutorialsScreenState extends State<TutorialsScreen> {
     final t = S.of(context);
     final rows = titles.entries.toList();
     return Scaffold(
-      appBar: AppBar(title: Text(t.tutorials)),
+      appBar: AppBar(title: Text(widget.categoryTitle ?? t.tutorials)),
       body: SafeArea(
-          child: RefreshIndicator(
-        onRefresh: () => load(1),
-        child: ListView.builder(
-          physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: rows.length + 1,
-          itemBuilder: (context, index) {
-            if (index < rows.length) {
-              final row = rows[index];
-              return ListTile(
-                leading: const Icon(Icons.play_circle_outline_rounded),
-                title: Text(row.value),
-                enabled: opening == null,
-                trailing: opening == row.key
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : null,
-                onTap: () => play(row.key),
-              );
-            }
-            if (loading) {
-              return const Center(
+        child: RefreshIndicator(
+          onRefresh: () => load(1),
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: rows.length + 1,
+            itemBuilder: (context, index) {
+              if (index < rows.length) {
+                final row = rows[index];
+                final (folder, id) = row.key;
+                if (folder) {
+                  return ListTile(
+                    leading: const Icon(Icons.folder_outlined),
+                    title: Text(row.value),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TutorialsScreen(
+                          dio: widget.dio,
+                          categoryId: id,
+                          categoryTitle: row.value,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                return ListTile(
+                  leading: const Icon(Icons.play_circle_outline_rounded),
+                  title: Text(row.value),
+                  enabled: opening == null,
+                  trailing: opening == id
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                  onTap: () => play(id),
+                );
+              }
+              if (loading) {
+                return const Center(
                   child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: CircularProgressIndicator()));
-            }
-            if (failed) {
-              return Column(children: [
-                Text(t.tutorialListError),
-                TextButton(
-                    onPressed: () => load(requestedPage), child: Text(t.retry)),
-              ]);
-            }
-            if (rows.isEmpty) {
-              return Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              }
+              if (failed) {
+                return Column(
+                  children: [
+                    Text(t.tutorialListError),
+                    TextButton(
+                      onPressed: () => load(requestedPage),
+                      child: Text(t.retry),
+                    ),
+                  ],
+                );
+              }
+              if (rows.isEmpty) {
+                return Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(t.noTutorials, textAlign: TextAlign.center));
-            }
-            return more
-                ? Center(
-                    child: TextButton(
+                  child: Text(t.noTutorials, textAlign: TextAlign.center),
+                );
+              }
+              return more
+                  ? Center(
+                      child: TextButton(
                         onPressed: () => load(page + 1),
-                        child: Text(t.moreTutorials)))
-                : const SizedBox.shrink();
-          },
+                        child: Text(t.moreTutorials),
+                      ),
+                    )
+                  : const SizedBox.shrink();
+            },
+          ),
         ),
-      )),
+      ),
     );
   }
 }

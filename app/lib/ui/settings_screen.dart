@@ -102,6 +102,43 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: Text(t.privacyTitle),
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                scrollable: true,
+                title: Text(t.privacyTitle),
+                content: Column(children: [
+                  Text(t.privacySummary),
+                  if (app.ads.privacyOptionsRequired)
+                    TextButton(onPressed: () async {
+                      try {
+                        await app.reviewAdPrivacy();
+                      } catch (_) {
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.preferenceSaveError)));
+                      }
+                    }, child: Text(t.adPrivacy)) ,
+                  ListenableBuilder(listenable: app.usage, builder: (context, _) => SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(t.usageChoice),
+                    subtitle: Text(t.usageDetail),
+                    value: app.usage.enabled,
+                    onChanged: app.usage.busy ? null : (value) async {
+                      try {
+                        await app.usage.choose(value);
+                      } catch (_) {
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.preferenceSaveError)));
+                      }
+                    },
+                  )),
+                ]),
+                actions: [TextButton(onPressed: () => Navigator.pop(context),
+                    child: Text(MaterialLocalizations.of(context).closeButtonLabel))],
+              ),
+            ),
+          ),
+          ListTile(
             leading: const Icon(Icons.receipt_long),
             title: Text(t.diagnostics),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(

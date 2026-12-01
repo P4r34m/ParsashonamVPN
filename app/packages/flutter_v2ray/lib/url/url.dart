@@ -1,10 +1,15 @@
 import 'dart:convert';
 
+class UnencryptedTunnel implements Exception {
+  const UnencryptedTunnel();
+}
+
 abstract class V2RayURL {
   V2RayURL({required this.url});
   final String url;
 
-  bool get allowInsecure => true;
+  bool get allowInsecure => false;
+  bool get encryptsPayload => false;
   String get security => "auto";
   int get level => 8;
   int get port => 443;
@@ -96,13 +101,19 @@ abstract class V2RayURL {
     "balancers": []
   };
 
-  Map<String, dynamic> get fullConfiguration => {
+  Map<String, dynamic> get fullConfiguration {
+    final transport = streamSetting['security'];
+    if (transport != 'tls' && transport != 'reality' && !encryptsPayload) {
+      throw const UnencryptedTunnel();
+    }
+    return {
         "log": log,
         "inbounds": [inbound],
         "outbounds": [outbound1, outbound2, outbound3],
         "dns": dns,
         "routing": routing,
       };
+  }
 
   /// Generate Full V2Ray Configuration
   ///
