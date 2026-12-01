@@ -50,6 +50,8 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 
 ## APK/انتشار
 
+شناسهٔ بستهٔ Parsashonam VPN در اندروید `com.parsashonam.vpn` است. این بسته جدا از نسخه‌های `com.freevpn.freevpn` نصب می‌شود و داده‌های محلی خودش را دارد. APK هر بسته را فقط در مسیر به‌روزرسانی همان بسته منتشر کنید. در صورت استفاده از Play Integrity، مقدار `VPN_ANDROID_PACKAGE` در بک‌اند مربوط به هر بسته باید با شناسهٔ ثبت‌شدهٔ آن در گوگل یکسان باشد.
+
 ساخت APK نیازمند Android SDK (cmdline-tools + platform + build-tools) است که روی این ماشین نصب نیست.
 پس از نصب Android SDK:
 
