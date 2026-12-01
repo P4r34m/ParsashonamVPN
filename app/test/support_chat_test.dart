@@ -105,7 +105,7 @@ void main() {
       value: app,
       child: const MaterialApp(home: HomeScreen()),
     ));
-    final report = find.text('Report a problem');
+    final report = find.text('Report a problem – chat with support');
     expect(report.hitTestable(), findsOneWidget);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();

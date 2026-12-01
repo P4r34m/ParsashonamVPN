@@ -316,7 +316,13 @@ class S {
   String get updateDownloadInfo => this == S.fa
       ? 'برای دانلود نسخهٔ جدید، دکمهٔ زیر را بزنید.\nپس از دانلود، نصب را تأیید کنید.'
       : 'Tap the button below to download the update.\nAfter downloading, confirm installation.';
-  String get supportTitle => this == S.fa ? 'گزارش مشکل' : 'Report a problem';
+  String get supportTitle => this == S.fa ? 'چت با پشتیبانی' : 'Support chat';
+  String get reportAndChat => this == S.fa ? 'گزارش مشکل – چت با پشتیبانی' : 'Report a problem – chat with support';
+  String get tutorials => this == S.fa ? 'آموزش‌ها' : 'Tutorials';
+  String get noTutorials => this == S.fa ? 'هنوز آموزشی منتشر نشده است.' : 'No tutorials have been published yet.';
+  String get tutorialListError => this == S.fa ? 'فهرست آموزش‌ها دریافت نشد.' : 'Could not load tutorials.';
+  String get tutorialPlayError => this == S.fa ? 'ویدیو در دسترس نیست.' : 'This video is unavailable.';
+  String get moreTutorials => this == S.fa ? 'آموزش‌های بیشتر' : 'More tutorials';
   String get supportTeam => this == S.fa ? 'پشتیبانی' : 'Support';
   String get supportYou => this == S.fa ? 'شما' : 'You';
   String get supportEmpty => this == S.fa ? 'مشکلتان را بنویسید. پاسخ پشتیبانی را همین‌جا می‌بینید.' : 'Describe the problem. Replies from support appear here.';

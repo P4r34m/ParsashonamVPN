@@ -12,6 +12,7 @@ import 'widgets/update_notice.dart' show UpdateAppBarButton;
 import 'server_list_screen.dart';
 import 'settings_screen.dart';
 import 'support_chat_screen.dart';
+import 'tutorials_screen.dart';
 import 'widgets/banner_ad_widget.dart';
 import 'widgets/connect_button.dart';
 import 'widgets/failure_view.dart';
@@ -37,6 +38,12 @@ class HomeScreen extends StatelessWidget {
         leading: showUpdate ? UpdateAppBarButton(onPressed: () =>
           openUpdateDialog(context, updateUrl!, version: app.settings.latestVersion)) : null,
         actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => TutorialsScreen(dio: app.settingsService.dio),
+            )),
+            child: Text(S.of(context).tutorials),
+          ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () => Navigator.push(
@@ -99,7 +106,7 @@ class HomeScreen extends StatelessWidget {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.chat_bubble_outline_rounded),
-                  label: Text(S.of(context).supportTitle),
+                  label: Text(S.of(context).reportAndChat),
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => SupportChatScreen(chat: app.supportChat),
                   )),
