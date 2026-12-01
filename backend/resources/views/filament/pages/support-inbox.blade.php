@@ -32,6 +32,10 @@
                     <h2 class="support-heading">{{ $selected->alias() }}</h2>
                     <button class="support-back" type="button" wire:click="closeConversation">بازگشت به گفت‌وگوها</button>
                 </header>
+                <details class="support-sub-card" wire:key="subscription-{{ $selected->public_id }}">
+                    <summary>اشتراک این کاربر</summary>
+                    @include('filament.pages.support-subscription-details', ['snapshot' => $subscription])
+                </details>
                 @if ($history['has_more'] || $beforeId)
                     <div class="support-controls">
                         @if ($history['has_more'])
@@ -81,6 +85,8 @@
         .support-chat { display: flex; flex-direction: column; min-width: 0; }
         .support-header { display: flex; justify-content: space-between; align-items: center; border-block-end: 1px solid var(--line); }
         .support-back { display: none; }
+        .support-sub-card { padding: .6rem 1rem; border-block-end: 1px solid var(--line); }
+        .support-sub-card summary { cursor: pointer; font-weight: 600; }
         .support-history { display: flex; flex-direction: column-reverse; flex: auto; overflow: auto; height: clamp(14rem, 45vh, 32rem); }
         .support-history ol { margin: 0; padding: 1rem; display: flex; flex-direction: column; gap: .7rem; }
         .support-message { align-self: flex-start; background: var(--soft); border-radius: .8rem; max-width: 88%; padding: .55rem .8rem; overflow-wrap: anywhere; }

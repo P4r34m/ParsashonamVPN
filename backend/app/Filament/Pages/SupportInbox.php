@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\SupportConversation;
+use App\Services\Admin\SupportSubscription;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
@@ -30,7 +31,18 @@ class SupportInbox extends Page
     #[Locked]
     public string $replyKey = '';
 
+    #[Locked]
+    public array $subscription = [];
+
     public string $reply = '';
+
+    public function mount(): void
+    {
+        $uuid = request()->query('conversation');
+        if (is_string($uuid) && Str::isUuid($uuid)) {
+            $this->openConversation(SupportConversation::where('public_id', $uuid)->firstOrFail()->id);
+        }
+    }
 
     public static function canAccess(): bool
     {
@@ -39,7 +51,9 @@ class SupportInbox extends Page
 
     public function openConversation(int $id): void
     {
-        SupportConversation::query()->has('messages')->findOrFail($id);
+        $chat = SupportConversation::query()->has('messages')->findOrFail($id);
+        $this->subscription = app(SupportSubscription::class)->read($chat);
+
         if ($this->conversationId === $id) {
             return;
         }
@@ -54,6 +68,7 @@ class SupportInbox extends Page
     public function closeConversation(): void
     {
         $this->conversationId = null;
+        $this->subscription = [];
         $this->reply = '';
         $this->resetValidation();
     }
