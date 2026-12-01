@@ -9,6 +9,7 @@ use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 
@@ -36,6 +37,11 @@ class SupportInbox extends Page
 
     public string $reply = '';
 
+    #[Locked]
+    public string $diagnosticKey = '';
+
+    public array $diagnosticLevels = ['error', 'warning'];
+
     public function mount(): void
     {
         $uuid = request()->query('conversation');
@@ -62,6 +68,8 @@ class SupportInbox extends Page
         $this->beforeId = null;
         $this->reply = '';
         $this->replyKey = (string) Str::uuid();
+        $this->diagnosticKey = (string) Str::uuid();
+        $this->reset('diagnosticLevels');
         $this->resetValidation();
     }
 
@@ -107,6 +115,31 @@ class SupportInbox extends Page
         $this->latest();
     }
 
+    public function requestDiagnostics(int $conversationId, string $key): void
+    {
+        if ($conversationId !== $this->conversationId || $key !== $this->diagnosticKey) {
+            return;
+        }
+
+        $this->validate([
+            'diagnosticLevels' => ['required', 'array', 'min:1', 'max:3', 'list'],
+            'diagnosticLevels.*' => ['string', 'distinct', Rule::in(array_keys(SupportConversation::DIAGNOSTIC_LEVEL_LABELS))],
+        ], [
+            'diagnosticLevels.required' => 'دست‌کم یک سطح را انتخاب کنید.',
+            'diagnosticLevels.*.in' => 'سطح انتخاب‌شده معتبر نیست.',
+            'diagnosticLevels.*.distinct' => 'هر سطح را یک بار انتخاب کنید.',
+        ]);
+
+        SupportConversation::findOrFail($conversationId)->requestDiagnostics([
+            'client_id' => $key,
+            'levels' => $this->diagnosticLevels,
+        ]);
+
+        $this->diagnosticKey = (string) Str::uuid();
+        session()->flash('diagnostics-requested-for', $conversationId);
+        $this->latest();
+    }
+
     protected function getViewData(): array
     {
         $threads = SupportConversation::query()->has('messages')
@@ -119,6 +152,7 @@ class SupportInbox extends Page
 
         return [
             'threads' => $threads,
+            'levelLabels' => SupportConversation::DIAGNOSTIC_LEVEL_LABELS,
             'selected' => $selected,
             'history' => $selected?->history($this->beforeId ? ['before_id' => $this->beforeId] : []),
         ];

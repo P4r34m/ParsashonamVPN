@@ -9,7 +9,10 @@
                     wire:click="openConversation({{ $thread->id }})">
                     <strong>{{ $thread->alias() }}</strong>
                     <time datetime="{{ $last->created_at->toAtomString() }}">{{ $last->created_at->tz('Asia/Tehran')->format('m/d H:i') }}</time>
-                    <span dir="auto">{{ $last->role === 'support' ? 'پشتیبانی · ' : '' }}{{ Str::limit($last->text, 70) }}</span>
+                    <span dir="auto">{{ $last->role === 'support' ? 'پشتیبانی · ' : '' }}{{ match ($last->kind) {
+                        'diagnostic_request' => 'درخواست لاگ اتصال', 'diagnostic_report' => 'گزارش لاگ اتصال',
+                        'diagnostic_declined' => 'درخواست لاگ رد شد', default => Str::limit($last->text, 70),
+                    } }}</span>
                 </button>
             @empty
                 <p class="support-empty">هنوز گزارشی دریافت نشده است.</p>
@@ -32,7 +35,7 @@
                     <h2 class="support-heading">{{ $selected->alias() }}</h2>
                     <button class="support-back" type="button" wire:click="closeConversation">بازگشت به گفت‌وگوها</button>
                 </header>
-                <details class="support-sub-card" wire:key="subscription-{{ $selected->public_id }}">
+                <details wire:ignore.self class="support-sub-card" wire:key="subscription-{{ $selected->public_id }}">
                     <summary>اشتراک این کاربر</summary>
                     @include('filament.pages.support-subscription-details', ['snapshot' => $subscription])
                 </details>
@@ -51,12 +54,50 @@
                         @foreach ($history['messages'] as $message)
                             <li wire:key="message-{{ $message['id'] }}" class="support-message {{ $message['role'] === 'support' ? 'support-outgoing' : '' }}">
                                 <strong>{{ $message['role'] === 'support' ? 'پشتیبانی' : $selected->alias() }}</strong>
-                                <p dir="auto">{{ $message['text'] }}</p>
+                                @switch($message['kind'] ?? 'text')
+                                    @case('diagnostic_request')
+                                        <p>درخواست لاگ اتصال · {{ collect($message['levels'])->map(fn ($level) => $levelLabels[$level])->join('، ') }}</p>
+                                        <p>{{ match ($message['status']) {
+                                            'approved' => 'کاربر ارسال لاگ را تأیید کرد.',
+                                            'declined' => 'کاربر درخواست را رد کرد.',
+                                            default => 'در انتظار پاسخ کاربر',
+                                        } }}</p>
+                                        @break
+                                    @case('diagnostic_report')
+                                        <details wire:ignore.self class="support-report">
+                                            <summary>مشاهدهٔ گزارش لاگ اتصال</summary>
+                                            <pre dir="auto">{{ $message['text'] }}</pre>
+                                        </details>
+                                        @break
+                                    @case('diagnostic_declined')
+                                        <p>کاربر درخواست ارسال لاگ اتصال را رد کرد.</p>
+                                        @break
+                                    @default
+                                        <p dir="auto">{{ $message['text'] }}</p>
+                                @endswitch
                                 <time datetime="{{ $message['created_at'] }}">{{ \Carbon\CarbonImmutable::parse($message['created_at'])->tz('Asia/Tehran')->format('Y/m/d H:i') }}</time>
                             </li>
                         @endforeach
                     </ol>
                 </div>
+                <details wire:ignore.self class="support-diagnostic-form" wire:key="diagnostics-{{ $selected->public_id }}">
+                    <summary>درخواست لاگ اتصال</summary>
+                    <form wire:submit="requestDiagnostics({{ $selected->id }}, '{{ $diagnosticKey }}')">
+                        <fieldset>
+                            <legend>کدام لاگ‌های ۲۴ ساعت گذشته را از کاربر می‌خواهید؟</legend>
+                            @foreach ($levelLabels as $value => $label)
+                                <label><input type="checkbox" wire:model="diagnosticLevels" value="{{ $value }}"> {{ $label }}</label>
+                            @endforeach
+                        </fieldset>
+                        @if ($errors->has('diagnosticLevels') || $errors->has('diagnosticLevels.*'))
+                            <p role="alert">{{ $errors->first('diagnosticLevels') ?: $errors->first('diagnosticLevels.*') }}</p>
+                        @endif
+                        <x-filament::button size="sm" color="gray" type="submit" wire:loading.attr="disabled" wire:target="requestDiagnostics">ارسال درخواست به کاربر</x-filament::button>
+                        @if (session('diagnostics-requested-for') === $selected->id)
+                            <p role="status">درخواست برای کاربر ارسال شد.</p>
+                        @endif
+                    </form>
+                </details>
                 <form wire:submit="sendReply({{ $selected->id }}, '{{ $replyKey }}')" class="support-composer">
                     <label for="support-reply">پاسخ به {{ $selected->alias() }}</label>
                     <textarea dir="auto" id="support-reply" wire:model="reply" rows="2" maxlength="3000" required placeholder="پاسخ خود را بنویسید…"></textarea>
@@ -94,6 +135,11 @@
         .support-message strong { font-size: .78rem; }
         .support-message p { white-space: pre-wrap; margin-block: .2rem; }
         .support-contact time, .support-message time { direction: ltr; display: inline-block; font-variant-numeric: tabular-nums; }
+        .support-diagnostic-form { padding: .6rem 1rem; border-block-start: 1px solid var(--line); }
+        .support-diagnostic-form summary, .support-report summary { cursor: pointer; }
+        .support-diagnostic-form form { padding-block-start: .65rem; }
+        .support-diagnostic-form label { display: inline-flex; gap: .35rem; align-items: center; margin: .4rem 0 .65rem .8rem; }
+        .support-report pre { direction: ltr; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto; margin-block: .4rem; }
         .support-composer { display: grid; gap: .5rem; padding: 1rem; border-block-start: 1px solid var(--line); }
         .support-composer textarea { background: var(--surface); border: 1px solid var(--line); border-radius: .5rem; color: inherit; padding: .5rem .7rem; min-width: 0; resize: vertical; }
         .support-composer button { justify-self: end; }
