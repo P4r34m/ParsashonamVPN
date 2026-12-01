@@ -63,6 +63,21 @@ class TutorialTest extends TestCase
         $this->getJson('https://localhost/api/admin/v1/schema')->assertJsonPath('resources.tutorials.fields.0.key', 'title');
     }
 
+    public function test_pagination_keeps_drafts_out_of_public_page_counts(): void
+    {
+        $this->admin();
+        foreach (range(1, 13) as $i) {
+            $this->postJson(self::ADMIN, [
+                'title' => 'Lesson '.$i, 'video_url' => 'https://cdn.test/lesson.mp4',
+                'is_published' => $i > 2, 'sort_order' => 14 - $i,
+            ])->assertCreated();
+        }
+        $this->getJson(self::PUBLIC.'?page=2')->assertOk()->assertJsonPath('current_page', 2)
+            ->assertJsonPath('last_page', 2)->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'Lesson 3');
+        $this->getJson(self::ADMIN.'?page=2&sort_by=id&direction=asc')->assertOk()
+            ->assertJsonCount(3, 'data')->assertJsonPath('data.0.title', 'Lesson 11');
+    }
+
     public function test_uploaded_video_supports_ranges_and_is_revoked_on_unpublish_replace_or_delete(): void
     {
         $disk = Storage::fake('local');
@@ -107,5 +122,10 @@ class TutorialTest extends TestCase
             ->callAction(TestAction::make('edit')->table($lesson), ['title' => 'Renamed'])
             ->assertHasNoActionErrors();
         $this->getJson(self::PUBLIC.'/'.$lesson->id)->assertJsonPath('data.title', 'Renamed')->assertJsonPath('data.video_url', $lesson->videoUrl());
+        Livewire::test(ManageTutorials::class)
+            ->callAction(TestAction::make('edit')->table($lesson), ['source' => 'url', 'video_url' => 'https://cdn.test/movie.mp4'])
+            ->assertHasNoActionErrors();
+        $this->getJson(self::PUBLIC.'/'.$lesson->id)->assertJsonPath('data.video_url', 'https://cdn.test/movie.mp4');
+        $this->get($lesson->videoUrl())->assertNotFound();
     }
 }
