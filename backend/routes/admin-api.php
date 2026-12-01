@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ManagementController;
 use App\Http\Controllers\Admin\NotificationsController;
 use App\Http\Controllers\Admin\UpdatePublicationController;
 use App\Http\Controllers\Admin\SupportRelayController;
+use App\Http\Controllers\Admin\TutorialController;
 use App\Http\Middleware\AuthenticatePanelAdmin;
 use App\Services\Admin\SettingsResource;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,11 @@ Route::prefix('admin/v1')->middleware(['throttle:180,1,admin-api', AuthenticateP
     Route::get('support/conversations/{conversation:public_id}/history', [SupportRelayController::class, 'history'])->whereUuid('conversation');
     Route::post('support/conversations/{conversation:public_id}/reply', [SupportRelayController::class, 'reply'])->whereUuid('conversation');
 
+    Route::get('tutorials', [TutorialController::class, 'index']);
+    Route::get('tutorials/{id}', [TutorialController::class, 'show'])->whereNumber('id');
+    Route::post('tutorials', [TutorialController::class, 'save'])->name('tutorials.admin.store');
+    Route::match(['PATCH', 'POST'], 'tutorials/{id}', [TutorialController::class, 'save'])->whereNumber('id')->name('tutorials.admin.update');
+    Route::delete('tutorials/{id}', [TutorialController::class, 'destroy'])->whereNumber('id');
     Route::post('announcement/image', [AnnouncementImageController::class, 'store']);
     Route::get('analytics/summary', [AnalyticsController::class, 'summary']);
     Route::get('analytics/installations', [AnalyticsController::class, 'installations']);

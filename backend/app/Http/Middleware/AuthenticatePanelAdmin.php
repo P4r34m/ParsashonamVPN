@@ -39,8 +39,10 @@ class AuthenticatePanelAdmin
             return response()->json(['message' => 'Access denied.'], 403, ['Cache-Control' => 'no-store']);
         }
 
+        $videoUpload = $request->isMethod('POST') && $request->routeIs('tutorials.admin.store', 'tutorials.admin.update')
+            && str_starts_with(strtolower($request->header('Content-Type', '')), 'multipart/form-data;');
         if (! $request->isMethodSafe() && ($request->query->count() > 0 ||
-            ($request->getContent() !== '' && ! $request->isJson()))) {
+            (! $videoUpload && $request->getContent() !== '' && ! $request->isJson()))) {
             return response()->json(['message' => 'Send admin changes in a JSON body.'], 415, ['Cache-Control' => 'no-store']);
         }
 

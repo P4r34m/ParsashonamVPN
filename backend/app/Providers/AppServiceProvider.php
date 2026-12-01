@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\AppSetting;
+use App\Services\Admin\TutorialsResource;
 use App\Services\Cache\SqliteRateLimitStore;
 use Illuminate\Support\Facades\Cache;
 use App\Services\Panel\PanelDriver;
@@ -51,6 +52,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Livewire validates its temporary upload before the tutorial form runs.
+        if (config('livewire.temporary_file_upload.rules') === null) {
+            config(['livewire.temporary_file_upload.rules' => ['required', 'file', 'max:'.TutorialsResource::MAX_VIDEO_KIB]]);
+        }
+
         Cache::extend('database_limiter', function ($app, $config) {
             $db = $app['config']['cache.stores.database'];
             $store = new SqliteRateLimitStore(

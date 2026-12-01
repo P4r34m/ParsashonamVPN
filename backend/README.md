@@ -89,3 +89,21 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+### ویدیوهای بخش آموزش‌ها
+
+در پنل وب، «آموزش‌ها ← افزودن آموزش» عنوان، لینک مستقیم HTTPS ویدیو یا فایل MP4، ترتیب و وضعیت انتشار را ثبت می‌کند. فایل بارگذاری‌شده در دیسک خصوصی Laravel ذخیره می‌شود. اپ و ربات همان فهرست منتشرشده را از `/api/v1/tutorials` می‌خوانند. پخش و جابه‌جایی در ویدیو از HTTP Range استفاده می‌کند.
+
+سقف فایل ورودی ۲۰ MiB است. لینک ویدیو به آپلود روی سرور نیاز ندارد. برای بارگذاری فایل‌های تا این سقف روی Ubuntu، در vhost مربوط به `app.starter-m.cloud` در Nginx، داخل بلوک `server` مربوط به HTTPS مقدار زیر را تنظیم کنید:
+
+```nginx
+client_max_body_size 22m;
+```
+
+داخل همان `location = /index.php` که درخواست را به PHP-FPM می‌فرستد، مقادیر زیر را به `PHP_VALUE` اضافه کنید (در صورت وجود مقادیر قبلی را حفظ کنید):
+
+```nginx
+fastcgi_param PHP_VALUE "upload_max_filesize=20M\npost_max_size=22M";
+```
+
+سپس `nginx -t && systemctl reload nginx` را اجرا کنید. خطای 413 از Nginx نشانهٔ محدودیت حجم درخواست است. دسترسی نوشتن PHP-FPM به `storage/app/private` برای فایل‌ها لازم است.
