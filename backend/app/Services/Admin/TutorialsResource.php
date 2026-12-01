@@ -3,6 +3,7 @@
 namespace App\Services\Admin;
 
 use App\Models\Tutorial;
+use App\Models\TutorialCategory;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,7 @@ class TutorialsResource
         return array_map(fn ($field) => $field + ['group' => 'آموزش'], [
             ['key' => 'title', 'label' => 'عنوان آموزش', 'type' => 'text', 'required' => true],
             ['key' => 'video_url', 'label' => 'ویدیوی MP4 یا لینک مستقیم HTTPS', 'type' => 'text', 'required' => true],
+            ['key' => 'category_id', 'label' => 'دستهٔ آموزش', 'type' => 'integer'],
             ['key' => 'sort_order', 'label' => 'ترتیب نمایش', 'type' => 'integer'],
             ['key' => 'is_published', 'label' => 'منتشر شده', 'type' => 'boolean'],
         ]);
@@ -30,6 +32,7 @@ class TutorialsResource
             'title' => [$id ? 'sometimes' : 'present', 'required', 'string', 'max:160'],
             'video_url' => ['nullable', 'url:https', 'max:2048'],
             'video' => ['nullable', 'file', 'max:'.self::MAX_VIDEO_KIB, 'mimetypes:video/mp4'],
+            'category_id' => ['nullable', 'integer', 'min:1'],
             'sort_order' => ['sometimes', 'integer', 'between:0,2147483647'],
             'is_published' => ['sometimes', 'boolean'],
         ])->validate();
@@ -53,6 +56,9 @@ class TutorialsResource
             }
 
             return DB::transaction(function () use ($id, $data, $newFile, $url) {
+                if (isset($data['category_id']) && ! TutorialCategory::query()->lockForUpdate()->find($data['category_id'])) {
+                    throw ValidationException::withMessages(['category_id' => 'دستهٔ انتخاب‌شده وجود ندارد.']);
+                }
                 $tutorial = $id ? Tutorial::query()->lockForUpdate()->findOrFail($id) : new Tutorial;
                 $oldFile = $tutorial->video_file;
                 if ($newFile) {
@@ -65,7 +71,7 @@ class TutorialsResource
                 if (! $tutorial->video_file && ! $tutorial->external_url) {
                     throw ValidationException::withMessages(['video_url' => 'یک ویدیوی MP4 بارگذاری کنید یا لینک مستقیم آن را وارد کنید.']);
                 }
-                $tutorial->fill(Arr::only($data, ['title', 'sort_order', 'is_published']))->save();
+                $tutorial->fill(Arr::only($data, ['title', 'sort_order', 'is_published', 'category_id']))->save();
                 if ($oldFile && $oldFile !== $tutorial->video_file) {
                     DB::afterCommit(fn () => rescue(fn () => Storage::disk('local')->delete('tutorials/'.$oldFile)));
                 }

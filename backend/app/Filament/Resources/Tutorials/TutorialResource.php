@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Tutorials;
 
 use App\Filament\Resources\Tutorials\Pages\ManageTutorials;
 use App\Models\Tutorial;
+use App\Models\TutorialCategory;
 use App\Services\Admin\TutorialsResource;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
@@ -36,6 +37,8 @@ class TutorialResource extends Resource
     {
         return $schema->components([
             TextInput::make('title')->label('عنوان آموزش')->required()->maxLength(160)->columnSpanFull(),
+            Select::make('category_id')->label('دستهٔ آموزش')->placeholder('سطح اصلی')->searchable()
+                ->options(fn () => TutorialCategory::choices()),
             Select::make('source')->label('منبع ویدیو')->options(['url' => 'لینک مستقیم', 'file' => 'بارگذاری فایل'])
                 ->default('url')->required()->live()->columnSpanFull(),
             TextInput::make('video_url')->label('لینک مستقیم HTTPS ویدیو')->url()->rules(['url:https'])
@@ -54,6 +57,7 @@ class TutorialResource extends Resource
     {
         return $table->columns([
             TextColumn::make('title')->label('عنوان آموزش')->searchable(),
+            TextColumn::make('category.title')->label('دستهٔ آموزش')->placeholder('سطح اصلی'),
             TextColumn::make('sort_order')->label('ترتیب نمایش')->sortable(),
             IconColumn::make('is_published')->label('منتشر شده')->boolean(),
         ])->defaultSort('sort_order')->recordActions([

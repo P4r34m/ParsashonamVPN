@@ -3,18 +3,29 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Tutorial extends Model
 {
-    protected $fillable = ['title', 'sort_order', 'is_published'];
+    protected $fillable = ['title', 'sort_order', 'is_published', 'category_id'];
 
     protected $attributes = ['sort_order' => 0, 'is_published' => true];
 
-    protected $casts = ['is_published' => 'boolean', 'sort_order' => 'integer'];
+    protected $casts = ['category_id' => 'integer', 'is_published' => 'boolean', 'sort_order' => 'integer'];
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(TutorialCategory::class);
+    }
+
+    public static function fileUrl(string $file): string
+    {
+        return rtrim(config('app.url'), '/').route('tutorial.video', ['file' => $file], false);
+    }
 
     public function videoUrl(): string
     {
-        return $this->external_url ?? rtrim(config('app.url'), '/').route('tutorial.video', ['file' => $this->video_file], false);
+        return $this->external_url ?? self::fileUrl($this->video_file);
     }
 
     public function listing(): array
@@ -24,6 +35,6 @@ class Tutorial extends Model
 
     public function adminListing(): array
     {
-        return $this->listing() + $this->only(['sort_order', 'is_published']);
+        return $this->listing() + $this->only(['sort_order', 'is_published', 'category_id']);
     }
 }

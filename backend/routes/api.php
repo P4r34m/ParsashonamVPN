@@ -29,6 +29,7 @@ Route::prefix('v1')->middleware('throttle:600,1,v1')->group(function () {
     // تنظیمات ریموت اپ (هر اجرا)
     Route::get('announcement/images/{name}', [AnnouncementImageController::class, 'show'])
         ->where('name', '[a-f0-9]{64}\.(jpg|png|webp)')->name('announcement.image');
+    Route::get('tutorials/browse', [TutorialController::class, 'browse']);
     Route::get('tutorials', [TutorialController::class, 'index']);
     Route::get('tutorials/{id}', [TutorialController::class, 'show'])->whereNumber('id');
     Route::get('tutorials/videos/{file}', [TutorialController::class, 'video'])

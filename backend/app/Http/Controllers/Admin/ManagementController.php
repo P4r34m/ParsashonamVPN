@@ -6,6 +6,7 @@ use App\Models\AppSetting;
 use App\Models\Server;
 use App\Services\Admin\ServersResource;
 use App\Services\Admin\TutorialsResource;
+use App\Services\Admin\TutorialCategories;
 use App\Services\Admin\SettingsResource;
 use App\Services\Telegram\TelegramSettings;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +24,7 @@ class ManagementController
         $bulk = ['key' => 'bulk-delete', 'label' => 'حذف گروهی', 'scope' => 'collection'];
 
         return response()->json(['resources' => [
+            'tutorial-categories' => ['label' => 'دسته‌های آموزش', 'fields' => TutorialCategories::fields(), 'actions' => []],
             'tutorials' => ['label' => 'آموزش‌ها', 'fields' => TutorialsResource::fields(), 'actions' => []],
             'servers' => [
                 'label' => 'سرورها', 'fields' => ServersResource::fields(),
