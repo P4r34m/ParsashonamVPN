@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freevpn/services/app_routing.dart';
 import 'package:freevpn/ui/app_routing_screen.dart';
@@ -28,6 +27,8 @@ void main() {
           case 'save':
             saved = Map<String, Object>.from(call.arguments as Map);
             return null;
+          default:
+            throw UnsupportedError(call.method);
         }
       });
       addTearDown(
