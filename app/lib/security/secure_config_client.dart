@@ -186,6 +186,13 @@ class SecureConfigClient {
   Future<Map<String, dynamic>> sendSupport(String deviceId, String id, String text) =>
       _supportRequest('/api/v1/support/send', deviceId, {'client_id': id, 'text': text});
 
+  Future<Map<String, dynamic>> respondToDiagnostics(String deviceId, String requestId, {String? report}) =>
+      _supportRequest('/api/v1/support/diagnostics/respond', deviceId, {
+        'request_id': requestId,
+        'approved': report != null,
+        if (report != null) 'report': report,
+      });
+
   Future<Map<String, dynamic>> _supportRequest(
     String path, String deviceId, Map<String, Object> fields,
   ) async {

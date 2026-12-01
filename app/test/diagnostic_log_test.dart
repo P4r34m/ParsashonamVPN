@@ -27,6 +27,31 @@ void main() {
     expect(SupportLogLevel.info, DiagnosticEvent.levelFor('tunnel stopped-by-app'));
   });
 
+  test('requested reports keep only recent allow-listed events at selected levels within the limit', () {
+    final log = DiagnosticLog();
+    addTearDown(log.dispose);
+    final now = localLogTime(DateTime.now());
+    final old = localLogTime(DateTime.now().subtract(const Duration(hours: 25)));
+    final tunnel = [
+      '$old  tunnel-service TUN_START_FAILED',
+      '$now  tunnel-service ANDROID_REVOKED',
+      '$now  tunnel-service TUN_READY',
+      '$now  configs failure=NET-DNS retained=1 token=secret',
+      '$now  /api/v1/configs route=wifi http=503 ref=secret',
+      for (var i = 0; i < 80; i++) '$now  configs failure=NET-DNS retained=$i',
+    ].join('\n');
+    final report = log.requestedReport({SupportLogLevel.warning, SupportLogLevel.error}, 'empty', tunnel: tunnel);
+    expect(report.length, lessThanOrEqualTo(2800));
+    expect(report, contains('[ERROR] configs failure=NET-DNS retained=79'));
+    expect(report, isNot(contains('retained=0\n')));
+    expect(report, isNot(contains('secret')));
+    final warning = log.requestedReport({SupportLogLevel.warning}, 'empty', tunnel: tunnel);
+    expect(warning, contains('[WARNING] tunnel-service ANDROID_REVOKED'));
+    expect(warning.split('\n'), hasLength(2));
+    final errors = log.requestedReport({SupportLogLevel.error}, 'empty', tunnel: tunnel.split('\n').take(5).join('\n'));
+    expect(errors, endsWith('\nempty'));
+  });
+
   test('report identifies requests using safe fields and device timezone', () {
     final log = DiagnosticLog();
     addTearDown(log.dispose);

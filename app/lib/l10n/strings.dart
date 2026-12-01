@@ -323,6 +323,19 @@ class S {
   String get tutorialListError => this == S.fa ? 'فهرست آموزش‌ها دریافت نشد.' : 'Could not load tutorials.';
   String get tutorialPlayError => this == S.fa ? 'ویدیو در دسترس نیست.' : 'This video is unavailable.';
   String get moreTutorials => this == S.fa ? 'آموزش‌های بیشتر' : 'More tutorials';
+  String get diagnosticRequest => this == S.fa ? 'درخواست گزارش عیب‌یابی' : 'Diagnostic report request';
+  String diagnosticPurpose(String levels) => this == S.fa
+      ? 'پشتیبانی برای بررسی مشکل اتصال شما، رویدادهای «$levels» را از ۲۴ ساعت اخیر Parsashonam VPN درخواست کرده است.'
+      : 'To investigate your connection problem, support is requesting $levels events from the past 24 hours in Parsashonam VPN.';
+  String get diagnosticReview => this == S.fa ? 'مشاهدهٔ گزارش' : 'Review report';
+  String get diagnosticConsent => this == S.fa
+      ? 'با تأیید شما، همین متن در تاریخچهٔ گفت‌وگو می‌ماند و تیم پشتیبانی می‌تواند آن را در پنل و گروه پشتیبانی تلگرام ببیند.'
+      : 'If you confirm, this exact text will be kept in this conversation and visible to the support team in their web panel and Telegram support group.';
+  String get diagnosticApprove => this == S.fa ? 'تأیید و ارسال' : 'Confirm and send';
+  String get diagnosticDecline => this == S.fa ? 'رد درخواست' : 'Decline request';
+  String get diagnosticSent => this == S.fa ? 'گزارش ارسال شد' : 'Report sent';
+  String get diagnosticDeclined => this == S.fa ? 'درخواست رد شد' : 'Request declined';
+  String get diagnosticResponseFailed => this == S.fa ? 'پاسخ تأیید نشد. گفت‌وگو را تازه کنید و دوباره تلاش کنید.' : 'Delivery unconfirmed. Refresh the conversation and try again.';
   String get supportTeam => this == S.fa ? 'پشتیبانی' : 'Support';
   String get supportYou => this == S.fa ? 'شما' : 'You';
   String get supportEmpty => this == S.fa ? 'مشکلتان را بنویسید. پاسخ پشتیبانی را همین‌جا می‌بینید.' : 'Describe the problem. Replies from support appear here.';

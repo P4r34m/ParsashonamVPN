@@ -99,6 +99,44 @@ class DiagnosticLog extends ChangeNotifier {
       ['${AppConfig.appName} $version', for (final e in events(tunnel: tunnel))
         if (level == null || e.level == level) e.line].join('\n');
 
+  // These formats mirror the structured events recorded below and the native
+  // TunnelEvents enum. New log sources require an explicit sharing decision.
+  static final _failureCode = '(?:${FailureKind.values.map((kind) => AppFailure(kind).code).join('|')})(?:-[1-5][0-9]{2})?';
+  static final _shareableMessage = RegExp([
+    r'^/api/v1/(?:settings|configs|quota|enroll(?:/challenge)?|ads/ticket) route=(?:system|physical|mobile|wifi|selecting)'
+        '(?: http=[1-5][0-9]{2})?(?: $_failureCode)?' r'(?: ref=[a-fA-F0-9]{12})?$',
+    r'^configs source=(?:manual|panel|public|last_good|unknown) count=\d+ public=\d+$',
+    '^configs failure=$_failureCode retained=' r'\d+$',
+    r'^quota available=(?:true|false|unknown)$',
+    r'^connected-delay (?:\d+ms|no-response)$',
+    r'^real-delay results=\d+ responded=\d+ direct-unavailable=\d+$',
+    r'^tunnel (?:connected|disconnected|stopped-by-app)$',
+    r'^tunnel-service (?:START_REQUEST|FOREGROUND_READY|CORE_START_FAILED|CORE_SHUTDOWN|TUN_UNAVAILABLE|TUN_START_FAILED|TUN_READY|TUN_HELPER_FAILED|STOP_REQUEST|ANDROID_REVOKED)$',
+  ].join('|'));
+
+  String requestedReport(Set<SupportLogLevel> levels, String emptyText, {String tunnel = ''}) {
+    const header = '${AppConfig.appName} ${AppConfig.appVersion}';
+    var length = header.length;
+    final lines = <String>[];
+    for (final event in events(tunnel: tunnel).reversed) {
+      if (!levels.contains(event.level) || !_shareableMessage.hasMatch(event.message)) continue;
+      if (length + 1 + event.line.length > 2800) break;
+      lines.add(event.line);
+      length += 1 + event.line.length;
+    }
+    return [header, if (lines.isEmpty) emptyText else ...lines.reversed].join('\n');
+  }
+
+  static Future<String> readTunnel() async {
+    try {
+      return await _native.invokeMethod<String>('read') ?? '';
+    } on PlatformException {
+      return '';
+    } on MissingPluginException {
+      return '';
+    }
+  }
+
   Future<void> restore() async {
     try {
       final raw = Platform.isAndroid

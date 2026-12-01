@@ -10,5 +10,5 @@ class AppConfig {
   /// پین‌های SPKI/گواهی (base64 SHA-256). در production پر شود؛ خالی = بدون pinning (فقط dev).
   static const List<String> certPins = [];
 
-  static const appVersion = '1.0.16';
+  static const appVersion = '1.0.17';
 }

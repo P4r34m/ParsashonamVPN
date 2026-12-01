@@ -36,14 +36,8 @@ class _DiagnosticScreenState extends State<DiagnosticScreen> {
   }
 
   Future<void> _readTunnel() async {
-    try {
-      final lines = await const MethodChannel('freevpn/tunnel_diagnostics').invokeMethod<String>('read') ?? '';
-      if (mounted && lines != _tunnel) setState(() => _tunnel = lines);
-    } on PlatformException {
-      // Flutter events remain available if the native service is unavailable.
-    } on MissingPluginException {
-      // Only Android has the native tunnel service.
-    }
+    final lines = await DiagnosticLog.readTunnel();
+    if (mounted && lines != _tunnel) setState(() => _tunnel = lines);
   }
 
   Future<void> _export({required bool share}) async {

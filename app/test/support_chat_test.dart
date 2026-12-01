@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:freevpn/services/settings_service.dart';
 import 'package:freevpn/services/vpn_connection_service.dart';
 import 'package:freevpn/state/app_state.dart';
 import 'package:freevpn/ui/home_screen.dart';
+import 'package:freevpn/ui/support_chat_screen.dart';
 import 'package:freevpn/ui/settings_screen.dart';
 
 class _Client extends Fake implements SecureConfigClient {
@@ -38,6 +40,16 @@ class _Client extends Fake implements SecureConfigClient {
     final existing = db.where((m) => m['client_id'] == id).firstOrNull;
     final message = existing ?? add('user', text, id: id);
     if (offline) throw Exception('response lost');
+    return {'alias': 'یار ۱', 'message': message};
+  }
+
+  final decisions = <String?>[];
+  @override
+  Future<Map<String, dynamic>> respondToDiagnostics(String deviceId, String requestId, {String? report}) async {
+    decisions.add(report);
+    final message = add('user', report ?? 'Declined')
+      ..addAll({'kind': report == null ? 'diagnostic_declined' : 'diagnostic_report', 'request_id': requestId,
+        'levels': ['error'], 'status': report == null ? 'declined' : 'approved'});
     return {'alias': 'یار ۱', 'message': message};
   }
 
@@ -89,6 +101,45 @@ void main() {
     await chat.refresh();
     expect(chat.messages.map((m) => m.text), ['reply', 'follow-up']);
   });
+
+  for (final approve in [true, false]) {
+    testWidgets('shows diagnostics before consent; approval=$approve', (tester) async {
+      const channel = MethodChannel('freevpn/tunnel_diagnostics');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => '');
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final api = _Client();
+      api.add('support', 'Prepared request').addAll({
+        'kind': 'diagnostic_request', 'request_id': 'request-1', 'levels': ['error'], 'status': 'pending',
+      });
+      final chat = SupportChat(api);
+      await tester.pumpWidget(MaterialApp(home: SupportChatScreen(chat: chat)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Review report'));
+      await tester.pumpAndSettle();
+      final preview = tester.widgetList<SelectableText>(find.byType(SelectableText))
+          .singleWhere((text) => text.data?.contains('No matching events.') == true).data;
+      expect(preview, isNotNull);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(api.decisions, isEmpty);
+      if (approve) {
+        await tester.tap(find.text('Review report'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm and send'));
+      } else {
+        await tester.tap(find.text('Decline request'));
+      }
+      await tester.pumpAndSettle();
+      expect(api.decisions, [approve ? preview : null]);
+      expect(find.text('Review report'), findsNothing);
+      final cached = SupportChat(api);
+      api.offline = true;
+      await cached.refresh();
+      expect(cached.decisionFor(cached.messages.first), approve ? 'approved' : 'declined');
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets(
       'a user can compose a report and see a support reply in the conversation',

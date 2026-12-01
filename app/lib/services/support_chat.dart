@@ -5,11 +5,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../security/secure_config_client.dart';
+import 'diagnostic_log.dart';
 
 class ChatMessage {
   ChatMessage.fromJson(Map<String, dynamic> data)
       : id = data['id'] as int?,
         clientId = data['client_id'] as String?,
+        kind = data['kind'] as String? ?? 'text',
+        requestId = data['request_id'] as String?,
+        status = data['status'] as String?,
+        levels = {
+          for (final level in SupportLogLevel.values)
+            if (data['levels'] is List && (data['levels'] as List).contains(level.name)) level,
+        },
         mine = data['role'] == 'user',
         text = data['text'] as String,
         at = DateTime.parse(data['created_at'] as String);
@@ -17,17 +25,29 @@ class ChatMessage {
   ChatMessage.pending(String key, this.text)
       : id = null,
         clientId = key,
+        kind = 'text',
+        requestId = null,
+        status = null,
+        levels = const {},
         mine = true,
         at = DateTime.now();
 
   final int? id;
   final String? clientId;
   final bool mine;
+  final String kind;
+  final String? requestId;
+  final String? status;
+  final Set<SupportLogLevel> levels;
   final String text;
   final DateTime at;
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'kind': kind,
+        if (requestId != null) 'request_id': requestId,
+        if (status != null) 'status': status,
+        if (levels.isNotEmpty) 'levels': levels.map((level) => level.name).toList(),
         'client_id': clientId,
         'role': mine ? 'user' : 'support',
         'text': text,
@@ -175,6 +195,45 @@ class SupportChat extends ChangeNotifier {
       notifyListeners();
     }
     return saved;
+  }
+
+  String? decisionFor(ChatMessage request) {
+    for (final message in _messages.values) {
+      if (message.requestId != request.requestId) continue;
+      if (message.kind == 'diagnostic_report') return 'approved';
+      if (message.kind == 'diagnostic_declined') return 'declined';
+    }
+    return request.status;
+  }
+
+  /// A report is sent only in response to an explicit decision in this chat.
+  /// Never place diagnostic text in the ordinary outgoing retry queue.
+  Future<bool> decide(ChatMessage request, {String? approvedReport}) async {
+    final key = request.requestId;
+    if (sending != null || key == null || request.mine ||
+        request.kind != 'diagnostic_request' || request.levels.isEmpty) {
+      return false;
+    }
+    sending = key;
+    notifyListeners();
+    try {
+      await _refreshing;
+      final device = await client.supportDevice();
+      final current = _messages[request.id];
+      if (_owner != device || current == null || current.requestId != key ||
+          decisionFor(current) != 'pending') {
+        return false;
+      }
+      final receipt = await client.respondToDiagnostics(device, key, report: approvedReport);
+      _confirm(ChatMessage.fromJson(receipt['message']));
+      await _save();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      sending = null;
+      notifyListeners();
+    }
   }
 
   static String _uuid() {

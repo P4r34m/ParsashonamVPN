@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
 import '../services/support_chat.dart';
+import 'widgets/support_diagnostic_request.dart';
 
 class SupportChatScreen extends StatefulWidget {
   const SupportChatScreen({super.key, required this.chat});
@@ -144,7 +145,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                                           style: Theme.of(context)
                                               .textTheme
                                               .labelMedium),
-                                      SelectableText(m.text),
+                                      if (!m.mine && m.kind == 'diagnostic_request' && m.requestId != null)
+                                        SupportDiagnosticRequest(key: ValueKey(m.requestId), chat: chat, message: m)
+                                      else
+                                        SelectableText(m.text),
                                       Text(stamp,
                                           style: Theme.of(context)
                                               .textTheme
