@@ -89,6 +89,93 @@ class SupportChatTest extends TestCase
             ->assertJsonCount(1, 'messages')->assertJsonPath('messages.0.text', 'message 51')->assertJsonPath('has_more', true);
     }
 
+    public function test_diagnostic_requests_require_admin_access_and_only_the_signed_owner_can_share_a_report(): void
+    {
+        [$alice, $key] = $this->device();
+        [$bob, $other] = $this->device();
+        $chat = SupportConversation::forDevice(Device::findOrFail($alice));
+        $thread = self::RELAY.'/conversations/'.$chat->public_id;
+        $url = $thread.'/diagnostics';
+        $request = ['client_id' => (string) Str::uuid(), 'levels' => ['error', 'info']];
+        $this->postJson($url, $request)->assertUnauthorized();
+        $this->admin();
+        foreach ([[], ['debug'], ['info', 'info']] as $invalid) {
+            $this->postJson($url, ['levels' => $invalid] + $request)->assertUnprocessable();
+        }
+        $prompt = $this->postJson($url, $request)->assertOk()->assertJsonPath('message.kind', 'diagnostic_request')
+            ->assertJsonPath('message.levels', ['info', 'error'])->assertJsonPath('message.status', 'pending')
+            ->assertJsonPath('message.request_id', $request['client_id'])->json('message');
+        $this->postJson($url, ['levels' => ['info', 'error']] + $request)->assertOk()->assertJsonPath('message.id', $prompt['id']);
+        $this->postJson($url, ['levels' => ['warning']] + $request)->assertConflict();
+        $this->postJson($thread.'/reply', ['client_id' => $request['client_id'], 'text' => $prompt['text']])->assertConflict();
+        $this->signed('history', $alice, $key)->assertOk()->assertJsonPath('messages.0.kind', 'diagnostic_request');
+        $this->signed('history', $bob, $other)->assertOk()->assertJsonCount(0, 'messages');
+        $this->getJson(self::RELAY.'/pending')->assertJsonCount(0, 'data');
+        $report = "Parsashonam VPN 1.0.17\n".now('Asia/Tehran')->format('Y-m-d H:i:s \U\T\CP')
+            .'  [ERROR] /api/v1/settings route=mobile http=503 API-DOWN-503 ref=ad52e7804256';
+        $body = ['request_id' => $request['client_id'], 'approved' => true, 'report' => $report];
+        $this->signed('diagnostics/respond', $alice, $other, $body)->assertForbidden();
+        $this->signed('diagnostics/respond', $bob, $other, $body)->assertNotFound();
+        $this->signed('send', $alice, $key, ['kind' => 'diagnostic_report', 'client_id' => (string) Str::uuid(), 'text' => $report])->assertUnprocessable();
+
+        $reply = $this->signed('diagnostics/respond', $alice, $key, $body)->assertOk()
+            ->assertJsonPath('message.status', 'approved')->assertJsonPath('message.kind', 'diagnostic_report')
+            ->assertJsonPath('message.request_id', $request['client_id'])->json('message');
+        $this->assertStringEndsWith("\n".$report, $reply['text']);
+        $this->assertStringNotContainsString($report, DB::table('support_messages')->where('id', $reply['id'])->value('text'));
+        $this->signed('diagnostics/respond', $alice, $key, $body)->assertOk()->assertJsonPath('message.id', $reply['id']);
+        $this->signed('diagnostics/respond', $alice, $key, ['request_id' => $request['client_id'], 'approved' => false])->assertConflict();
+        $this->signed('history', $alice, $key, ['after_id' => $prompt['id']])->assertJsonCount(1, 'messages')
+            ->assertJsonPath('messages.0.id', $reply['id']);
+        $this->getJson($thread.'/history')->assertJsonCount(2, 'messages')->assertJsonPath('messages.0.status', 'approved');
+        $this->getJson(self::RELAY.'/pending')->assertJsonCount(1, 'data')->assertJsonPath('data.0.text', $reply['text'])
+            ->assertJsonPath('data.0.request_id', $request['client_id'])->assertJsonPath('data.0.conversation_id', $chat->public_id);
+        $this->postJson(self::RELAY.'/ack', ['ids' => [$reply['id']]])->assertOk();
+        $this->getJson(self::RELAY.'/pending')->assertJsonCount(0, 'data');
+    }
+
+    public function test_declining_is_idempotent_and_never_accepts_attached_logs(): void
+    {
+        [$id, $key] = $this->device();
+        $chat = SupportConversation::forDevice(Device::findOrFail($id));
+        $requestId = (string) Str::uuid();
+        $chat->requestDiagnostics(['client_id' => $requestId, 'levels' => ['warning']]);
+        $body = ['request_id' => $requestId, 'approved' => false];
+        $this->signed('diagnostics/respond', $id, $key, $body + ['report' => 'secret'])->assertUnprocessable();
+        $this->signed('diagnostics/respond', $id, $key, ['approved' => 0] + $body)->assertUnprocessable();
+        $this->signed('diagnostics/respond', $id, $key, ['request_id' => $requestId])->assertUnprocessable();
+        $this->assertDatabaseCount('support_messages', 1);
+        $decision = $this->signed('diagnostics/respond', $id, $key, $body)->assertOk()->assertJsonPath('message.kind', 'diagnostic_declined')
+            ->assertJsonPath('message.status', 'declined')->json('message.id');
+        $this->signed('diagnostics/respond', $id, $key, $body)->assertOk()->assertJsonPath('message.id', $decision);
+        $this->signed('diagnostics/respond', $id, $key, ['approved' => true, 'report' => "Parsashonam VPN 1.0.17\nNo matching events."] + $body)->assertConflict();
+        $this->assertDatabaseCount('support_messages', 2);
+    }
+
+    public function test_only_sanitized_recent_preview_lines_at_the_selected_levels_are_accepted(): void
+    {
+        [$id, $key] = $this->device();
+        $chat = SupportConversation::forDevice(Device::findOrFail($id));
+        $requestId = (string) Str::uuid();
+        $chat->requestDiagnostics(['client_id' => $requestId, 'levels' => ['warning']]);
+        $stamp = now('UTC')->format('Y-m-d H:i:s').' UTCZ';
+        $yesterday = now('UTC')->subHours(25)->format('Y-m-d H:i:s').' UTCZ';
+        $header = "Parsashonam VPN 1.0.17\n";
+        $body = ['request_id' => $requestId, 'approved' => true];
+        foreach ([
+            $stamp.'  [WARNING] https://private.test/?token=secret',
+            $stamp.'  [WARNING] /api/v1/quota?token=secret route=wifi http=400',
+            $stamp.'  [WARNING] tunnel disconnected 192.0.2.1',
+            $stamp.'  [INFO] tunnel connected', $yesterday.'  [WARNING] tunnel disconnected',
+            str_repeat('x', 2801), '',
+        ] as $invalid) {
+            $this->signed('diagnostics/respond', $id, $key, $body + ['report' => $header.$invalid])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('support_messages', 1);
+        $this->signed('diagnostics/respond', $id, $key, $body + ['report' => $header.'رویدادی برای نمایش نیست.'])->assertOk();
+        $this->assertDatabaseCount('support_messages', 2);
+    }
+
     private function admin(): void
     {
         User::factory()->create(['email' => 'support@example.com', 'password' => 'support-password']);

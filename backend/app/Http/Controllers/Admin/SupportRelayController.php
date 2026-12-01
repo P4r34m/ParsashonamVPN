@@ -30,8 +30,8 @@ class SupportRelayController
             ->join('support_conversations as c', 'c.id', '=', 'support_messages.conversation_id')
             ->where('role', 'user')->whereNull('delivered_at')
             ->orderBy('support_messages.id')->limit(20)
-            ->get(['support_messages.id', 'support_messages.text', 'c.id as alias_id', 'c.public_id'])
-            ->map(fn (SupportMessage $m) => [
+            ->get(['support_messages.id', 'support_messages.text', 'support_messages.kind', 'support_messages.request_id', 'support_messages.levels', 'support_messages.diagnostic_status', 'c.id as alias_id', 'c.public_id'])
+            ->map(fn (SupportMessage $m) => $m->diagnosticFields() + [
                 'id' => $m->id, 'text' => $m->text, 'conversation_id' => $m->public_id,
                 'alias' => 'یار '.$m->alias_id,
             ]);
@@ -59,5 +59,10 @@ class SupportRelayController
     public function reply(Request $request, SupportConversation $conversation): JsonResponse
     {
         return response()->json($conversation->addMessage('support', $request->all()));
+    }
+
+    public function requestDiagnostics(Request $request, SupportConversation $conversation): JsonResponse
+    {
+        return response()->json($conversation->requestDiagnostics($request->all()));
     }
 }

@@ -45,6 +45,7 @@ Route::prefix('v1')->middleware('throttle:600,1,v1')->group(function () {
     Route::post('configs', ConfigController::class);
     Route::post('usage', UsageController::class);
     Route::post('support/history', [SupportController::class, 'history']);
+    Route::post('support/diagnostics/respond', [SupportController::class, 'respondToDiagnostics']);
     Route::post('support/send', [SupportController::class, 'send']);
 
     // وضعیت سهمیه و sub_version — اپ مرتب می‌پرسد؛ سبک و بدون کانفیگ

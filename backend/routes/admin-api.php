@@ -20,6 +20,7 @@ Route::prefix('admin/v1')->middleware(['throttle:180,1,admin-api', AuthenticateP
     Route::get('support/pending', [SupportRelayController::class, 'pending']);
     Route::post('support/ack', [SupportRelayController::class, 'acknowledge']);
     Route::get('support/conversations/{conversation:public_id}/history', [SupportRelayController::class, 'history'])->whereUuid('conversation');
+    Route::post('support/conversations/{conversation:public_id}/diagnostics', [SupportRelayController::class, 'requestDiagnostics'])->whereUuid('conversation');
     Route::post('support/conversations/{conversation:public_id}/reply', [SupportRelayController::class, 'reply'])->whereUuid('conversation');
 
     Route::get('tutorials', [TutorialController::class, 'index']);
