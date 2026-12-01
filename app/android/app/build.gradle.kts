@@ -25,8 +25,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.freevpn.freevpn"
+        applicationId = "com.parsashonam.vpn"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion            // google_mobile_ads نیازمند ۲۳؛ StrongBox در ۲۸+ زمان اجرا guard می‌شود

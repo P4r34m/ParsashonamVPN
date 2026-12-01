@@ -11,14 +11,14 @@ class PlayIntegrityTest extends TestCase
 
     private function verifier(array $expectedCerts = ['CERT_A']): GooglePlayIntegrityVerifier
     {
-        return new GooglePlayIntegrityVerifier('com.freevpn.freevpn', null, $expectedCerts);
+        return new GooglePlayIntegrityVerifier('com.parsashonam.vpn', null, $expectedCerts);
     }
 
     private function validPayload(string $challenge): array
     {
         return [
             'requestDetails' => [
-                'requestPackageName' => 'com.freevpn.freevpn',
+                'requestPackageName' => 'com.parsashonam.vpn',
                 'requestHash'        => $challenge,
                 'timestampMillis'    => $this->now,
             ],

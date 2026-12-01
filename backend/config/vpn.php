@@ -40,7 +40,7 @@ return [
         // null  = پذیرش برای توسعه (بدون Google) — فقط محیط dev
         // google = بررسی واقعی Play Integrity (نیازمند سرویس‌اکانت Google)
         'driver' => env('VPN_ATTESTATION_DRIVER', 'null'),
-        'android_package' => env('VPN_ANDROID_PACKAGE', 'com.freevpn.freevpn'),
+        'android_package' => env('VPN_ANDROID_PACKAGE', 'com.parsashonam.vpn'),
         // اعتبار enrollment چند روز است (پس از آن نیاز به re-attest).
         'device_ttl_days' => (int) env('VPN_DEVICE_TTL_DAYS', 30),
         // برای درایور google:

@@ -119,7 +119,7 @@ class ReviewFixesTest extends TestCase
     {
         $creds = tempnam(sys_get_temp_dir(), 'gsa');
         file_put_contents($creds, '{}');
-        $this->app->bind(PlayIntegrityVerifier::class, fn () => new class('com.freevpn.freevpn', $creds, []) extends GooglePlayIntegrityVerifier {
+        $this->app->bind(PlayIntegrityVerifier::class, fn () => new class('com.parsashonam.vpn', $creds, []) extends GooglePlayIntegrityVerifier {
             protected function accessToken(): string
             {
                 return 'token';
@@ -153,7 +153,7 @@ class ReviewFixesTest extends TestCase
 
     public function test_missing_google_credentials_is_misconfigured(): void
     {
-        $this->app->bind(PlayIntegrityVerifier::class, fn () => new GooglePlayIntegrityVerifier('com.freevpn.freevpn', null, []));
+        $this->app->bind(PlayIntegrityVerifier::class, fn () => new GooglePlayIntegrityVerifier('com.parsashonam.vpn', null, []));
 
         $this->enrollWith('t')->assertStatus(503)->assertJson(['error' => 'misconfigured']);
     }
@@ -315,7 +315,7 @@ class ReviewFixesTest extends TestCase
     {
         $creds = tempnam(sys_get_temp_dir(), 'gsa');
         file_put_contents($creds, json_encode(['client_email' => 'x@y.iam.gserviceaccount.com', 'private_key' => '-----BEGIN PRIVATE KEY-----\\nbroken']));
-        $this->app->bind(PlayIntegrityVerifier::class, fn () => new GooglePlayIntegrityVerifier('com.freevpn.freevpn', $creds, []));
+        $this->app->bind(PlayIntegrityVerifier::class, fn () => new GooglePlayIntegrityVerifier('com.parsashonam.vpn', $creds, []));
 
         $this->enrollWith('t')->assertStatus(503)->assertJson(['error' => 'misconfigured']);
     }
