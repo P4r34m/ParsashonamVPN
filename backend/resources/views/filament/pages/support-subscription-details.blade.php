@@ -20,7 +20,18 @@
         @if ($snapshot['url'])
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-top:.75rem">
                 <x-filament::link :href="$snapshot['url']" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">باز کردن لینک اشتراک</x-filament::link>
-                <x-filament::button size="sm" color="gray" type="button" x-on:click="try { await navigator.clipboard.writeText($refs.link.value); copied = true; setTimeout(() => copied = false, 2000) } catch { $refs.link.hidden = false; $refs.link.select() }">
+                <x-filament::button size="sm" color="gray" type="button" x-on:click="(async () => {
+                    copied = false;
+                    try {
+                        await navigator.clipboard.writeText($refs.link.value);
+                        copied = true;
+                        setTimeout(() => copied = false, 2000);
+                    } catch {
+                        $refs.link.hidden = false;
+                        $refs.link.focus();
+                        $refs.link.select();
+                    }
+                })()">
                     کپی لینک اشتراک
                 </x-filament::button>
                 <span x-cloak x-show="copied" role="status">کپی شد.</span>
